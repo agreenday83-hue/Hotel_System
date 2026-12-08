@@ -1182,6 +1182,7 @@ export interface StructuredReceiptPngOptions {
   rows: Array<{ label: string; value: string }>;
   footerText?: string;
   lang?: import('./i18n').AppLanguage;
+  showHeaderQrs?: boolean;
 }
 
 export async function renderStructuredReceiptToPngBlob(
@@ -1191,17 +1192,37 @@ export async function renderStructuredReceiptToPngBlob(
   await waitForDocumentFonts(800);
 
   const logoSrc = getEffectiveLogoSrc(opts.brand);
-  const [logoImg, programImg] = await Promise.all([
+  const webUrl = String(opts.brand?.appWebUrl || '').trim();
+  const barcodeSrc = opts.showHeaderQrs
+    ? (webUrl && isSafeHttpUrl(webUrl)
+        ? generateQrPngDataUrl(webUrl, 320, { icon: 'link' })
+        : '') || String(opts.brand?.hotelBarcode || '').trim()
+    : '';
+  const mapUrl = String(opts.brand?.hotelMapUrl || '').trim();
+  const locationQrSrc = opts.showHeaderQrs
+    ? (mapUrl && isSafeHttpUrl(mapUrl)
+        ? generateQrPngDataUrl(mapUrl, 240, { icon: 'location' })
+        : '') || String(opts.brand?.hotelLocationQr || '').trim()
+    : '';
+
+  const [logoImg, programImg, barcodeImg, locationQrImg] = await Promise.all([
     loadImageForCanvas(logoSrc, 1500),
     loadImageForCanvas(PROGRAM_ICON_URL, 1500),
+    barcodeSrc ? loadImageForCanvas(barcodeSrc, 1500) : Promise.resolve(null),
+    locationQrSrc ? loadImageForCanvas(locationQrSrc, 1500) : Promise.resolve(null),
   ]);
 
-  const WIDTH = 520;
+  const useSideQrs = Boolean(opts.showHeaderQrs);
+  const WIDTH = useSideQrs ? 560 : 520;
   const SCALE = 2;
-  const PAD = 28;
+  const PAD = useSideQrs ? 24 : 28;
   const INNER_W = WIDTH - PAD * 2;
-  const LABEL_MAX_W = 178;
-  const VALUE_MAX_W = 256;
+  const QR_COL_W = 84;
+  const QR_BOX_SIZE = 74;
+  const QR_GAP = 10;
+  const CENTER_W = useSideQrs ? INNER_W - (QR_COL_W + QR_GAP) * 2 : INNER_W;
+  const LABEL_MAX_W = useSideQrs ? 190 : 178;
+  const VALUE_MAX_W = useSideQrs ? 290 : 256;
   const ROW_LINE_H = 22;
   const ROW_PAD_Y = 10;
 
@@ -1217,43 +1238,85 @@ export async function renderStructuredReceiptToPngBlob(
   const dict = TRANSLATIONS[lang];
 
   const hotelName = String(opts.brand?.hotelName || dict.defaultBrandTitle).trim();
+  const hotelAddress = useSideQrs ? String(opts.brand?.hotelAddress || '').trim() : '';
+  const hotelPhones = useSideQrs ? collectHotelUniquePhones(opts.brand) : [];
+  const hotelEmail = useSideQrs ? String(opts.brand?.hotelEmail || '').trim() : '';
   const titleText = String(opts.title || '').trim();
   const serialText = opts.serial ? `${dict.printRefPrefix} ${opts.serial}` : '';
   const subtitleText = String(opts.subtitle || '').trim();
   const footerText = String(opts.footerText || '').trim();
 
   // Compute header height
-  let y = 24;
+  let centerY = 22;
   let logoDrawW = 0;
   let logoDrawH = 0;
   if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
-    const maxLogoH = 64;
-    const maxLogoW = 160;
+    const maxLogoH = useSideQrs ? 52 : 64;
+    const maxLogoW = useSideQrs ? 140 : 160;
     const ratio = Math.min(maxLogoW / logoImg.naturalWidth, maxLogoH / logoImg.naturalHeight);
     logoDrawW = Math.round(logoImg.naturalWidth * ratio);
     logoDrawH = Math.round(logoImg.naturalHeight * ratio);
-    y += logoDrawH + 10;
+    centerY += logoDrawH + 8;
   }
 
-  measureCtx.font = `800 18px ${fontCairo}`;
-  const hotelLines = wrapCanvasText(measureCtx, hotelName, INNER_W);
-  y += hotelLines.length * 26 + 4;
+  measureCtx.font = `800 ${useSideQrs ? 17 : 18}px ${fontCairo}`;
+  const hotelLines = wrapCanvasText(measureCtx, hotelName, CENTER_W);
+  centerY += hotelLines.length * (useSideQrs ? 24 : 26) + 2;
+
+  let addressLines: string[] = [];
+  if (hotelAddress) {
+    measureCtx.font = `600 11px ${fontCairo}`;
+    addressLines = wrapCanvasText(measureCtx, hotelAddress, CENTER_W);
+    centerY += addressLines.length * 16 + 2;
+  }
+
+  let phonesLine = '';
+  if (hotelPhones.length > 0) {
+    phonesLine = hotelPhones.join('  •  ');
+    centerY += 17;
+  }
+
+  if (hotelEmail) {
+    centerY += 16;
+  }
 
   measureCtx.font = `800 15px ${fontCairo}`;
-  const titleLines = wrapCanvasText(measureCtx, titleText, INNER_W);
-  y += titleLines.length * 22 + 2;
+  const titleLines = wrapCanvasText(measureCtx, titleText, CENTER_W);
+  centerY += titleLines.length * 22 + 2;
 
   let subtitleLines: string[] = [];
   if (subtitleText) {
     measureCtx.font = `600 12px ${fontCairo}`;
-    subtitleLines = wrapCanvasText(measureCtx, subtitleText, INNER_W);
-    y += subtitleLines.length * 18 + 2;
+    subtitleLines = wrapCanvasText(measureCtx, subtitleText, CENTER_W);
+    centerY += subtitleLines.length * 18 + 2;
   }
 
   if (serialText) {
-    y += 20;
+    centerY += 20;
   }
 
+  let websiteLabelLines: string[] = [];
+  let locationLabelLines: string[] = [];
+  let qrColBottomY = 22;
+  if (useSideQrs) {
+    measureCtx.font = `700 9.5px ${fontCairo}`;
+    if (barcodeImg) {
+      websiteLabelLines = wrapCanvasText(measureCtx, dict.printWebsiteContact, QR_COL_W);
+      qrColBottomY = Math.max(
+        qrColBottomY,
+        22 + QR_BOX_SIZE + 5 + websiteLabelLines.length * 13
+      );
+    }
+    if (locationQrImg) {
+      locationLabelLines = wrapCanvasText(measureCtx, dict.printLocationLabel, QR_COL_W);
+      qrColBottomY = Math.max(
+        qrColBottomY,
+        22 + QR_BOX_SIZE + 5 + locationLabelLines.length * 13
+      );
+    }
+  }
+
+  let y = Math.max(centerY, qrColBottomY);
   y += 10; // space before header divider
   const headerDividerY = y;
   y += 10; // space after header divider
@@ -1311,8 +1374,46 @@ export async function renderStructuredReceiptToPngBlob(
   ctx.strokeStyle = '#1e1b4b';
   ctx.stroke();
 
-  // Draw header
-  let curY = 24;
+  // Draw flanking Website QR (start side) & Location QR (end side) when requested
+  if (useSideQrs) {
+    const startColX = meta.dir === 'rtl' ? WIDTH - PAD - QR_COL_W : PAD;
+    const endColX = meta.dir === 'rtl' ? PAD : WIDTH - PAD - QR_COL_W;
+    const drawSideQr = (
+      img: HTMLImageElement | null,
+      colX: number,
+      captionLines: string[]
+    ) => {
+      if (!img || img.naturalWidth <= 0) return;
+      const boxX = colX + (QR_COL_W - QR_BOX_SIZE) / 2;
+      const boxY = 22;
+      drawRoundedRectPath(ctx, boxX, boxY, QR_BOX_SIZE, QR_BOX_SIZE, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+
+      const inset = 4;
+      ctx.drawImage(img, boxX + inset, boxY + inset, QR_BOX_SIZE - inset * 2, QR_BOX_SIZE - inset * 2);
+
+      if (captionLines.length > 0) {
+        ctx.textAlign = 'center';
+        ctx.font = `700 9.5px ${fontCairo}`;
+        ctx.fillStyle = '#475569';
+        let cy = boxY + QR_BOX_SIZE + 10;
+        for (const cl of captionLines) {
+          ctx.fillText(cl, colX + QR_COL_W / 2, cy);
+          cy += 13;
+        }
+      }
+    };
+
+    drawSideQr(barcodeImg, startColX, websiteLabelLines);
+    drawSideQr(locationQrImg, endColX, locationLabelLines);
+  }
+
+  // Draw center header
+  let curY = 22;
   if (logoImg && logoDrawW > 0 && logoDrawH > 0) {
     const lx = (WIDTH - logoDrawW) / 2;
     ctx.save();
@@ -1320,17 +1421,48 @@ export async function renderStructuredReceiptToPngBlob(
     ctx.clip();
     ctx.drawImage(logoImg, lx, curY, logoDrawW, logoDrawH);
     ctx.restore();
-    curY += logoDrawH + 10;
+    curY += logoDrawH + 8;
   }
 
   ctx.textAlign = 'center';
-  ctx.font = `800 18px ${fontCairo}`;
+  ctx.font = `800 ${useSideQrs ? 17 : 18}px ${fontCairo}`;
   ctx.fillStyle = '#0f172a';
+  const hotelLineH = useSideQrs ? 24 : 26;
   for (const line of hotelLines) {
-    ctx.fillText(line, WIDTH / 2, curY + 13);
-    curY += 26;
+    ctx.fillText(line, WIDTH / 2, curY + hotelLineH / 2);
+    curY += hotelLineH;
   }
-  curY += 4;
+  curY += 2;
+
+  if (addressLines.length > 0) {
+    ctx.font = `600 11px ${fontCairo}`;
+    ctx.fillStyle = '#475569';
+    for (const line of addressLines) {
+      ctx.fillText(line, WIDTH / 2, curY + 8);
+      curY += 16;
+    }
+    curY += 2;
+  }
+
+  if (phonesLine) {
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.font = `700 10.5px ${fontMono}`;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillText(phonesLine, WIDTH / 2, curY + 8, CENTER_W);
+    ctx.restore();
+    curY += 17;
+  }
+
+  if (hotelEmail) {
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.font = `600 10.5px ${fontMono}`;
+    ctx.fillStyle = '#475569';
+    ctx.fillText(hotelEmail, WIDTH / 2, curY + 7, CENTER_W);
+    ctx.restore();
+    curY += 16;
+  }
 
   ctx.font = `800 15px ${fontCairo}`;
   ctx.fillStyle = '#1e1b4b';

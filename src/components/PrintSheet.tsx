@@ -24,7 +24,7 @@ export const UnifiedPrintHeader: React.FC<{
   const locationQrSrc = useMemo(() => {
     const mapUrl = String(brand.hotelMapUrl || '').trim();
     if (mapUrl && isSafeHttpUrl(mapUrl)) {
-      const qr = generateQrPngDataUrl(mapUrl, 240, { icon: 'location', subLabel: 'rTm' });
+      const qr = generateQrPngDataUrl(mapUrl, 240, { icon: 'location' });
       if (qr) return qr;
     }
     return String(brand.hotelLocationQr || '').trim();
@@ -33,7 +33,7 @@ export const UnifiedPrintHeader: React.FC<{
   const barcodeSrc = useMemo(() => {
     const webUrl = String(brand.appWebUrl || '').trim();
     if (webUrl && isSafeHttpUrl(webUrl)) {
-      const qr = generateQrPngDataUrl(webUrl, 320, { icon: 'link', subLabel: 'rTm' });
+      const qr = generateQrPngDataUrl(webUrl, 320, { icon: 'link' });
       if (qr) return qr;
     }
     return String(brand.hotelBarcode || '').trim();
@@ -260,7 +260,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
             }
             serial={payload.serial}
             compact
-            logoOnly={payload.kind === 'payment_receipt' || payload.kind === 'invoice'}
+            logoOnly={payload.kind === 'payment_receipt'}
           />
           <div className="divide-y divide-dotted divide-slate-400">
             {payload.rows.map((r, i) => (

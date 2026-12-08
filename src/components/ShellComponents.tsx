@@ -218,22 +218,16 @@ export const LanguageSwitcherButton: React.FC = () => {
   const { lang, setLang, t } = useI18n();
   const [open, setOpen] = useState(false);
 
-  const currentOpt = LANGUAGE_OPTIONS.find((opt) => opt.id === lang) || LANGUAGE_OPTIONS[0];
-
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl text-white px-2.5 sm:px-3 py-1.5 text-xs font-extrabold min-h-[38px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer"
+        className="btn bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl text-white w-[38px] h-[38px] p-0 shrink-0 inline-flex items-center justify-center transition cursor-pointer"
         aria-label={t.languageModalTitle}
         title={t.languageModalTitle}
       >
-        <Globe className="w-4 h-4 shrink-0" />
-        <span>{t.languageBtnLabel}</span>
-        <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-bold">
-          {currentOpt.badge}
-        </span>
+        <Globe className="w-4 h-4" />
       </button>
 
       {open && (
@@ -241,7 +235,7 @@ export const LanguageSwitcherButton: React.FC = () => {
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
           onClick={() => setOpen(false)}
         >
-          <div className="hotel-theme-modal-box max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
+          <div className="hotel-theme-modal-box max-w-xs w-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--theme-border-soft)] font-extrabold text-sm text-[var(--theme-text-main)]">
               <span className="inline-flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[var(--theme-accent-primary)]" />
@@ -256,7 +250,7 @@ export const LanguageSwitcherButton: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 flex flex-col gap-2">
+            <div className="p-3.5 flex flex-col gap-2">
               {LANGUAGE_OPTIONS.map((opt) => {
                 const active = lang === opt.id;
                 return (
@@ -273,14 +267,12 @@ export const LanguageSwitcherButton: React.FC = () => {
                         : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)] hover:border-blue-400/70'
                     }`}
                   >
-                    <span className="flex flex-col items-start">
-                      <span>{opt.nativeName}</span>
-                      <span className="text-[11px] font-semibold text-[var(--theme-text-muted)]">
-                        {opt.subLabel}
-                      </span>
-                    </span>
+                    <span>{opt.nativeName}</span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[11px] font-bold">
+                      <span
+                        dir="ltr"
+                        className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[11px] font-bold"
+                      >
                         {opt.badge}
                       </span>
                       <span className="w-4 flex items-center justify-center text-blue-600 dark:text-sky-400">
@@ -290,9 +282,6 @@ export const LanguageSwitcherButton: React.FC = () => {
                   </button>
                 );
               })}
-              <p className="text-[11px] text-[var(--theme-text-muted)] leading-relaxed pt-1 mb-0 text-start">
-                {t.languageModalHint}
-              </p>
             </div>
           </div>
         </div>

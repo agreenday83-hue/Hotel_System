@@ -162,6 +162,8 @@ export interface AppStateResponse extends HotelBrandInfo {
   hotelId?: string;
   isExpired?: boolean;
   isActivated?: boolean;
+  licenseActive?: boolean;
+  licenseExpiryDate?: string;
   message?: string;
   carouselTexts: string[];
   carouselImages: string[];

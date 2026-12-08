@@ -570,6 +570,7 @@ export const RoomDetailModal: React.FC<Props> = ({
         docI18n.dateLocale,
         { hour: '2-digit', minute: '2-digit' }
       )}`,
+      showHeaderQrs: true,
       fileName: `invoice-room-${room.number}.png`,
       whatsappPhone: resPhone,
     });
@@ -665,6 +666,7 @@ export const RoomDetailModal: React.FC<Props> = ({
         serial: activeSerial,
         rows: checkoutInvoiceRows,
         footerText: printedAt,
+        showHeaderQrs: true,
         fileName: `invoice-checkout-room-${room.number}.png`,
         whatsappPhone: phone,
       });
@@ -1623,7 +1625,6 @@ export const RoomDetailModal: React.FC<Props> = ({
                   title={docI18n.t.rmCheckoutNoticeTitle}
                   serial={checkoutSerial}
                   compact
-                  logoOnly
                 />
                 <div className="divide-y divide-dotted divide-slate-300 text-xs">
                   {checkoutInvoiceRows.map((row) => (
