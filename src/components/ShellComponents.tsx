@@ -501,10 +501,11 @@ export const ThemeSwitcherButton: React.FC<{
 export const HeaderLangAndThemeControls: React.FC<{
   theme: ColorTheme;
   onThemeChange: (t: ColorTheme) => void;
-}> = ({ theme, onThemeChange }) => (
+  showTheme?: boolean;
+}> = ({ theme, onThemeChange, showTheme = true }) => (
   <div className="inline-flex items-center gap-1.5 shrink-0">
     <LanguageSwitcherButton />
-    <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />
+    {showTheme && <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />}
   </div>
 );
 
