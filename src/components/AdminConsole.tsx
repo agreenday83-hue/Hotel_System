@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, setAuthToken } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import {
   captureElementToPngAndShare,
   fileToBase64,
@@ -82,6 +83,7 @@ export const AdminConsole: React.FC<Props> = ({
   onPrint,
   showAlert,
 }) => {
+  const { t, tf, dir, trStatus, trType, trPayment, trError } = useI18n();
   const [busy, setBusy] = useState(false);
   const [showFirebaseData, setShowFirebaseData] = useState(false);
 
@@ -188,7 +190,7 @@ export const AdminConsole: React.FC<Props> = ({
   /* ==================== Staff Handlers ==================== */
   const handleAddEmployee = async () => {
     if (!empName.trim() || !empPass.trim()) {
-      return showAlert('تنبيه', 'أدخل اسم الموظف والرمز السري.', 'warn');
+      return showAlert(t.notice, t.adminWarnEmpFields, 'warn');
     }
     setBusy(true);
     try {
@@ -197,9 +199,9 @@ export const AdminConsole: React.FC<Props> = ({
       setEmpName('');
       setEmpPass('');
       onStateUpdated(next);
-      showAlert('تمت الإضافة', 'تمت إضافة الموظف بنجاح.', 'success');
+      showAlert(t.added, t.adminEmpAddedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر إضافة الموظف.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -208,7 +210,7 @@ export const AdminConsole: React.FC<Props> = ({
   const handleSaveEditEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editEmp || !editEmp.name.trim()) {
-      return showAlert('تنبيه', 'أدخل اسم الموظف.', 'warn');
+      return showAlert(t.notice, t.adminWarnEmpName, 'warn');
     }
     setBusy(true);
     try {
@@ -221,9 +223,9 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       setEditEmp(null);
       onStateUpdated(next);
-      showAlert('تم التحديث', 'تم تعديل بيانات الموظف بنجاح.', 'success');
+      showAlert(t.updated, t.adminEmpUpdatedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر التعديل.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -237,9 +239,9 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       setDeleteEmpTarget(null);
       onStateUpdated(next);
-      showAlert('تم الحذف', 'تم حذف حساب الموظف بنجاح.', 'success');
+      showAlert(t.deleted, t.adminEmpDeletedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر الحذف.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -247,7 +249,7 @@ export const AdminConsole: React.FC<Props> = ({
 
   const handleChangeAdminPass = async () => {
     if (!currAdminPass.trim() || !newAdminPass.trim()) {
-      return showAlert('تنبيه', 'أدخل الرمز الحالي والرمز الجديد.', 'warn');
+      return showAlert(t.notice, t.adminWarnAdminPasses, 'warn');
     }
     setBusy(true);
     try {
@@ -256,9 +258,13 @@ export const AdminConsole: React.FC<Props> = ({
       setCurrAdminPass('');
       setNewAdminPass('');
       SoundFX.playOperation();
-      showAlert('تم التحديث', res.message || 'تم تحديث رمز المدير بنجاح.', 'success');
+      showAlert(
+        t.updated,
+        res.message ? trError(res.message) : t.adminPassUpdatedMsg,
+        'success'
+      );
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تحديث الرمز.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -266,7 +272,7 @@ export const AdminConsole: React.FC<Props> = ({
 
   /* ==================== Room Handlers ==================== */
   const handleAddRoom = async () => {
-    if (!roomNumber.trim()) return showAlert('تنبيه', 'أدخل رقم الغرفة.', 'warn');
+    if (!roomNumber.trim()) return showAlert(t.notice, t.adminWarnRoomNum, 'warn');
     setBusy(true);
     try {
       const next = await api.addRoom(
@@ -279,9 +285,9 @@ export const AdminConsole: React.FC<Props> = ({
       setRoomNumber('');
       setRoomBeds('1');
       onStateUpdated(next);
-      showAlert('تمت الإضافة', 'تمت إضافة الغرفة بنجاح.', 'success');
+      showAlert(t.added, t.adminRoomAddedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر إضافة الغرفة.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -290,7 +296,7 @@ export const AdminConsole: React.FC<Props> = ({
   const handleToggleRoomMaintenance = async (rm: RoomData) => {
     const isMaint = String(rm.status || '').trim() === 'تحت الصيانة';
     if (String(rm.status || '').trim() === 'مشغولة') {
-      return showAlert('غير مسموح', 'لا يمكن تفعيل الصيانة لغرفة مشغولة حالياً.', 'warn');
+      return showAlert(t.notAllowed, t.adminWarnMaintOcc, 'warn');
     }
     setBusy(true);
     try {
@@ -298,14 +304,14 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       onStateUpdated(next);
       showAlert(
-        'تم التحديث',
+        t.updated,
         !isMaint
-          ? `تم وضع الغرفة ${rm.number} تحت الصيانة.`
-          : `تم إنهاء الصيانة وإتاحة الغرفة ${rm.number}.`,
+          ? tf('adminRoomMaintOnMsg', { room: rm.number })
+          : tf('adminRoomMaintOffMsg', { room: rm.number }),
         'success'
       );
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تغيير حالة الصيانة.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -327,9 +333,9 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       setEditRoom(null);
       onStateUpdated(next);
-      showAlert('تم التحديث', 'تم تعديل بيانات الغرفة.', 'success');
+      showAlert(t.updated, t.adminRoomUpdatedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تعديل الغرفة.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -343,9 +349,9 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       setDeleteRoomTarget(null);
       onStateUpdated(next);
-      showAlert('تم الحذف', 'تم حذف الغرفة.', 'success');
+      showAlert(t.deleted, t.adminRoomDeletedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر الحذف.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -353,13 +359,13 @@ export const AdminConsole: React.FC<Props> = ({
 
   /* ==================== Inline Revenue Report ==================== */
   const handleRunReport = async () => {
-    if (!repFrom || !repTo) return showAlert('تنبيه', 'اختر تاريخ البداية والنهاية.', 'warn');
+    if (!repFrom || !repTo) return showAlert(t.notice, t.adminWarnDateRange, 'warn');
     setBusy(true);
     try {
       const res = await api.getCheckoutReportByRoom(repFrom, repTo);
       setReportData(res);
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر استخراج التقرير.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -395,9 +401,9 @@ export const AdminConsole: React.FC<Props> = ({
       });
       SoundFX.playOperation();
       onStateUpdated(next);
-      if (successMsg) showAlert('تم الحفظ', successMsg, 'success');
+      if (successMsg) showAlert(t.saved, successMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر حفظ التغييرات.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -408,13 +414,13 @@ export const AdminConsole: React.FC<Props> = ({
     e.target.value = '';
     if (!file) return;
     const b64 = await fileToBase64(file);
-    await persistSettingsPatch({ hotelLogo: b64, removeLogo: false }, 'تم تحديث شعار الفندق بنجاح.');
+    await persistSettingsPatch({ hotelLogo: b64, removeLogo: false }, t.adminLogoUpdatedMsg);
   };
 
   const handleRemoveLogo = async () => {
     await persistSettingsPatch(
       { hotelLogo: PROGRAM_ICON_URL, removeLogo: true },
-      'تمت استعادة الشعار الافتراضي (C2).'
+      t.adminLogoResetMsg
     );
   };
 
@@ -425,12 +431,12 @@ export const AdminConsole: React.FC<Props> = ({
     const current = [...(appState.carouselImages || [])];
     const remainingSlots = Math.max(0, 10 - current.length);
     if (remainingSlots === 0) {
-      return showAlert('الحد الأقصى', 'الحد الأقصى لصور الواجهة هو 10 صور.', 'warn');
+      return showAlert(t.maxLimit, t.adminWarnMaxCarouselImg, 'warn');
     }
     const added = await Promise.all(files.slice(0, remainingSlots).map((f) => fileToBase64(f)));
     await persistSettingsPatch(
       { carouselImages: [...current, ...added].slice(0, 10) },
-      'تمت إضافة صور الواجهة بنجاح.'
+      t.adminCarouselImgAddedMsg
     );
   };
 
@@ -443,16 +449,16 @@ export const AdminConsole: React.FC<Props> = ({
     const txt = newCarouselText.trim();
     if (!txt) return;
     if ((appState.carouselTexts || []).length >= 10) {
-      return showAlert('الحد الأقصى', 'الحد الأقصى لعبارات الواجهة هو 10 عبارات.', 'warn');
+      return showAlert(t.maxLimit, t.adminWarnMaxCarouselTxt, 'warn');
     }
     setNewCarouselText('');
     await persistSettingsPatch({ carouselTexts: [...(appState.carouselTexts || []), txt] });
   };
 
   const handleSaveCarouselTextAt = async (idx: number) => {
-    const updated = editableTexts.map((t) => t.trim()).filter(Boolean);
+    const updated = editableTexts.map((txt) => txt.trim()).filter(Boolean);
     if (!editableTexts[idx]?.trim()) return;
-    await persistSettingsPatch({ carouselTexts: updated }, 'تم تحديث العبارة.');
+    await persistSettingsPatch({ carouselTexts: updated }, t.adminPhraseUpdatedMsg);
   };
 
   const handleDeleteCarouselText = async (idx: number) => {
@@ -470,7 +476,7 @@ export const AdminConsole: React.FC<Props> = ({
     const existing = selectedMediaRoom.images || [];
     const remaining = Math.max(0, 5 - existing.length);
     if (remaining === 0) {
-      return showAlert('الحد الأقصى', 'الحد الأقصى لصور الغرفة الواحدة هو 5 صور.', 'warn');
+      return showAlert(t.maxLimit, t.adminWarnMaxRoomImg, 'warn');
     }
     const added = await Promise.all(files.slice(0, remaining).map((f) => fileToBase64(f)));
     setBusy(true);
@@ -487,9 +493,13 @@ export const AdminConsole: React.FC<Props> = ({
       );
       SoundFX.playOperation();
       onStateUpdated(next);
-      showAlert('تمت الإضافة', `تمت إضافة صور الغرفة ${selectedMediaRoom.number}.`, 'success');
+      showAlert(
+        t.added,
+        tf('adminRoomPhotosAddedMsg', { room: selectedMediaRoom.number }),
+        'success'
+      );
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر حفظ صور الغرفة.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -513,7 +523,7 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       onStateUpdated(next);
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر حذف الصورة.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -522,21 +532,17 @@ export const AdminConsole: React.FC<Props> = ({
   /* ==================== Location & Contact ==================== */
   const handleDetectCurrentGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      return showAlert('تنبيه', 'متصفحك لا يدعم تحديد الموقع الجغرافي.', 'warn');
+      return showAlert(t.notice, t.adminWarnNoGeo, 'warn');
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
         setHotelMapUrl(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
-        showAlert('تم التقاط الموقع', 'تم التقاط إحداثيات GPS — اضغط «تثبيت الموقع» للحفظ.', 'success');
+        showAlert(t.adminGpsCapturedTitle, t.adminGpsCapturedMsg, 'success');
       },
       () => {
-        showAlert(
-          'تعذر تحديد الموقع',
-          'اسمح بصلاحية الموقع في المتصفح أو الصق رابط خرائط Google مباشرة.',
-          'warn'
-        );
+        showAlert(t.adminGpsFailTitle, t.adminGpsFailMsg, 'warn');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -547,28 +553,24 @@ export const AdminConsole: React.FC<Props> = ({
     if (!raw) {
       await persistSettingsPatch(
         { hotelMapUrl: '', hotelLocationQr: '', clearLocation: true },
-        'تمت إزالة موقع الفندق.'
+        t.adminLocationRemovedMsg
       );
       return;
     }
     const clean = normalizeMapUrl(raw);
     if (!clean) {
-      return showAlert(
-        'رابط خرائط غير صالح',
-        'أدخل رابط https/http صحيح من خرائط Google أو إحداثيات مثل 36.1911,44.0091.',
-        'warn'
-      );
+      return showAlert(t.adminInvalidMapTitle, t.adminInvalidMapMsg, 'warn');
     }
     const qr = generateQrPngDataUrl(clean, 220);
     await persistSettingsPatch(
       { hotelMapUrl: clean, hotelLocationQr: qr, clearLocation: false },
-      'تم تثبيت موقع الفندق وتوليد رمز QR (C4) بنجاح.'
+      t.adminLocationSavedMsg
     );
   };
 
   const handleSaveContact = async () => {
     if (!hotelName.trim()) {
-      return showAlert('تنبيه', 'أدخل اسم الفندق.', 'warn');
+      return showAlert(t.notice, t.adminWarnHotelName, 'warn');
     }
     await persistSettingsPatch(
       {
@@ -580,7 +582,7 @@ export const AdminConsole: React.FC<Props> = ({
         hotelAddress: hotelAddress.trim(),
         hotelEmail: hotelEmail.trim(),
       },
-      'تم حفظ بيانات التواصل وبيانات الفندق بنجاح.'
+      t.adminContactSavedMsg
     );
   };
 
@@ -616,19 +618,19 @@ export const AdminConsole: React.FC<Props> = ({
     try {
       await navigator.clipboard.writeText(hotelUniqueUrl);
       SoundFX.playOperation();
-      showAlert('تم النسخ', 'تم نسخ الرابط الخاص بهذا الفندق إلى الحافظة.', 'success');
+      showAlert(t.copied, t.adminCopyLinkMsg, 'success');
     } catch {
-      showAlert('تنبيه', 'انسخ الرابط يدوياً من المربع.', 'info');
+      showAlert(t.notice, t.adminCopyManualMsg, 'info');
     }
   };
 
   const handleGenerateLinkBarcode = async () => {
     if (!autoGeneratedLinkQr) {
-      return showAlert('تنبيه', 'تعذر توليد رمز QR للرابط الخاص بالفندق.', 'warn');
+      return showAlert(t.notice, t.adminQrGenErr, 'warn');
     }
     await persistSettingsPatch(
       { hotelBarcode: autoGeneratedLinkQr, removeBarcode: false },
-      'تم توليد وحفظ باركود rTm للرابط الخاص بالفندق بنجاح.'
+      t.adminQrSavedMsg
     );
   };
 
@@ -646,7 +648,7 @@ export const AdminConsole: React.FC<Props> = ({
     <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-5">
       {/* Header matching Index.html #adminView */}
       <div className="flex flex-col gap-2">
-        <h4 className="text-xl font-extrabold mb-0">إدارة الموظفين والغرف</h4>
+        <h4 className="text-xl font-extrabold mb-0">{t.adminHeaderTitle}</h4>
         <div className="flex justify-between items-center gap-2 flex-wrap">
           <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />
           <div className="flex items-center gap-2 flex-wrap">
@@ -656,7 +658,7 @@ export const AdminConsole: React.FC<Props> = ({
               className="btn-grad-info px-4 py-2 min-h-[46px] text-sm"
             >
               <Database className="w-4 h-4" />
-              <span>بيانات Firebase والتتبع</span>
+              <span>{t.adminFirebaseDataBtn}</span>
             </button>
             <button
               type="button"
@@ -664,7 +666,7 @@ export const AdminConsole: React.FC<Props> = ({
               className="btn-grad-success px-4 py-2 min-h-[46px] text-sm"
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>لوحة الغرف</span>
+              <span>{t.adminBackToRoomsBtn}</span>
             </button>
           </div>
         </div>
@@ -673,7 +675,7 @@ export const AdminConsole: React.FC<Props> = ({
       {/* Info Banner with Hotel Name + C2 System Icon */}
       <div className="rounded-xl border border-sky-300 dark:border-slate-600 bg-sky-50 dark:bg-[#2b2f36] px-4 py-3 flex justify-between items-center flex-wrap gap-2">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--theme-heading)]">
-          <span>{appState.hotelName || 'لوحة تحكم الفندق'}</span>
+          <span>{appState.hotelName || t.adminControlFallback}</span>
         </div>
         <span className="bg-white dark:bg-[#24272d] border border-slate-200 dark:border-slate-600 px-3 py-1.5 rounded-lg inline-flex items-center justify-center">
           <ProgramIconImg brand={brand} className="program-footer-icon w-6 h-6" />
@@ -686,21 +688,21 @@ export const AdminConsole: React.FC<Props> = ({
         <section className="card-custom p-5 flex flex-col justify-between">
           <div>
             <h5 className="font-extrabold text-[var(--theme-accent-primary)] text-base mb-3">
-              إدارة الموظفين
+              {t.adminEmployeesTitle}
             </h5>
             <div className="grid grid-cols-12 gap-2 mb-3">
               <input
                 type="text"
                 value={empName}
                 onChange={(e) => setEmpName(e.target.value)}
-                placeholder="اسم الموظف"
+                placeholder={t.adminEmpNamePh}
                 className="hotel-input col-span-6 px-3 py-2 text-sm"
               />
               <input
                 type="text"
                 value={empPass}
                 onChange={(e) => setEmpPass(e.target.value)}
-                placeholder="الرمز السري"
+                placeholder={t.adminEmpPassPh}
                 className="hotel-input col-span-4 px-3 py-2 text-sm"
               />
               <button
@@ -716,7 +718,7 @@ export const AdminConsole: React.FC<Props> = ({
             <div className="divide-y divide-[var(--theme-border-soft)] mb-4">
               {appState.employees.length === 0 ? (
                 <div className="py-3 text-center text-xs text-[var(--theme-text-muted)]">
-                  لا يوجد موظفون مضافون حالياً.
+                  {t.adminNoEmployees}
                 </div>
               ) : (
                 appState.employees.map((emp, idx) => (
@@ -730,14 +732,14 @@ export const AdminConsole: React.FC<Props> = ({
                         }
                         className="btn-grad-warning px-3 py-1.5 text-xs rounded-lg"
                       >
-                        تعديل
+                        {t.edit}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteEmpTarget({ idx, name: emp.name })}
                         className="btn-grad-danger px-3 py-1.5 text-xs rounded-lg"
                       >
-                        حذف
+                        {t.delete}
                       </button>
                     </div>
                   </div>
@@ -747,25 +749,25 @@ export const AdminConsole: React.FC<Props> = ({
           </div>
 
           <div className="border-t border-[var(--theme-border-soft)] pt-3 mt-auto space-y-2.5">
-            <h6 className="font-bold text-sm mb-2">تغيير رمز المدير (Admin)</h6>
+            <h6 className="font-bold text-sm mb-2">{t.adminChangeAdminPassTitle}</h6>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold mb-1">الرمز الحالي</label>
+                <label className="block text-xs font-bold mb-1">{t.adminCurrPassLabel}</label>
                 <input
                   type="password"
                   value={currAdminPass}
                   onChange={(e) => setCurrAdminPass(e.target.value)}
-                  placeholder="الرمز الحالي"
+                  placeholder={t.adminCurrPassLabel}
                   className="hotel-input w-full px-3 py-1.5 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">الرمز الجديد</label>
+                <label className="block text-xs font-bold mb-1">{t.adminNewPassLabel}</label>
                 <input
                   type="password"
                   value={newAdminPass}
                   onChange={(e) => setNewAdminPass(e.target.value)}
-                  placeholder="الرمز الجديد"
+                  placeholder={t.adminNewPassLabel}
                   className="hotel-input w-full px-3 py-1.5 text-sm"
                 />
               </div>
@@ -776,7 +778,7 @@ export const AdminConsole: React.FC<Props> = ({
               onClick={handleChangeAdminPass}
               className="btn-grad-secondary w-full py-2 text-xs"
             >
-              تحديث رمز المدير
+              {t.adminUpdateAdminPassBtn}
             </button>
 
             <button
@@ -784,7 +786,7 @@ export const AdminConsole: React.FC<Props> = ({
               onClick={() => setShowRevenueReport((v) => !v)}
               className="btn-grad-primary w-full py-2 text-xs"
             >
-              <span>تقرير الإيرادات والصندوق</span>
+              <span>{t.adminRevenueReportBtn}</span>
             </button>
 
             {/* Inline Revenue & Cashbox Report (1:1 #checkoutReportSection) */}
@@ -793,7 +795,7 @@ export const AdminConsole: React.FC<Props> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-bold text-[var(--theme-text-muted)] mb-1">
-                      من تاريخ
+                      {t.rmFromDateLabel}
                     </label>
                     <input
                       type="date"
@@ -804,7 +806,7 @@ export const AdminConsole: React.FC<Props> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[var(--theme-text-muted)] mb-1">
-                      إلى تاريخ
+                      {t.rmToDateLabel}
                     </label>
                     <input
                       type="date"
@@ -823,7 +825,7 @@ export const AdminConsole: React.FC<Props> = ({
                     className="btn-grad-primary flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                   >
                     <Search className="w-3.5 h-3.5" />
-                    <span>بحث</span>
+                    <span>{t.search}</span>
                   </button>
                   <button
                     type="button"
@@ -831,7 +833,7 @@ export const AdminConsole: React.FC<Props> = ({
                     className="btn-grad-undo flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>رجوع</span>
+                    <span>{t.back}</span>
                   </button>
                   {reportData && (
                     <>
@@ -854,7 +856,7 @@ export const AdminConsole: React.FC<Props> = ({
                         className="btn-grad-secondary flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        <span>طباعة</span>
+                        <span>{t.print}</span>
                       </button>
                       <button
                         type="button"
@@ -868,7 +870,7 @@ export const AdminConsole: React.FC<Props> = ({
                         className="btn-grad-success flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                       >
                         <Share2 className="w-3.5 h-3.5" />
-                        <span>مشاركة</span>
+                        <span>{t.share}</span>
                       </button>
                     </>
                   )}
@@ -880,7 +882,7 @@ export const AdminConsole: React.FC<Props> = ({
                       <div className="p-2 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)] grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[11px]">
                         {PAYMENT_KEYS.map((k) => (
                           <div key={k} className="p-1.5 rounded-lg bg-[var(--theme-surface-light)]">
-                            <div className="font-bold text-[var(--theme-text-muted)]">{k}</div>
+                            <div className="font-bold text-[var(--theme-text-muted)]">{trPayment(k)}</div>
                             <div className="font-extrabold tabular-nums">
                               {(reportData.paymentSummary?.[k] || 0).toLocaleString()}
                             </div>
@@ -892,8 +894,9 @@ export const AdminConsole: React.FC<Props> = ({
                     {reportData.activeAdvanceTotal !== undefined &&
                       reportData.activeAdvanceTotal > 0 && (
                         <div className="p-2 rounded-xl border border-sky-400/50 bg-sky-50 dark:bg-sky-950/30 text-[11px] font-bold text-sky-800 dark:text-sky-200 tabular-nums">
-                          الدفعات المستلمة مقدماً للنزلاء المقيمين:{' '}
-                          {reportData.activeAdvanceTotal.toLocaleString()} دينار
+                          {tf('adminAdvancePaymentsLine', {
+                            amount: reportData.activeAdvanceTotal.toLocaleString(),
+                          })}
                         </div>
                       )}
 
@@ -901,15 +904,17 @@ export const AdminConsole: React.FC<Props> = ({
                       <table className="w-full text-center text-xs">
                         <thead className="bg-[#0f172a] text-white">
                           <tr>
-                            <th className="py-2 px-2">رقم الغرفة</th>
-                            <th className="py-2 px-2">عدد الإشغالات</th>
-                            <th className="py-2 px-2">المبالغ المستحصلة</th>
+                            <th className="py-2 px-2">{t.adminColRoomNumber}</th>
+                            <th className="py-2 px-2">{t.adminColOccCount}</th>
+                            <th className="py-2 px-2">{t.adminColCollected}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--theme-border-soft)]">
                           {reportData.rooms.map((row) => (
                             <tr key={row.room}>
-                              <td className="py-2 px-2 font-bold">غرفة {row.room}</td>
+                              <td className="py-2 px-2 font-bold">
+                                {t.publicRoomUnit} {row.room}
+                              </td>
                               <td className="py-2 px-2 tabular-nums">{row.count}</td>
                               <td className="py-2 px-2 tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
                                 {row.totalAmount.toLocaleString()}
@@ -919,7 +924,7 @@ export const AdminConsole: React.FC<Props> = ({
                         </tbody>
                         <tfoot className="bg-slate-100 dark:bg-[#2b2f36] border-t-2 border-[#0f172a] font-extrabold">
                           <tr>
-                            <td className="py-2 px-2">الإجمالي الكلي</td>
+                            <td className="py-2 px-2">{t.printGrandTotalLabel}</td>
                             <td className="py-2 px-2 text-[var(--theme-accent-primary)] text-sm tabular-nums">
                               {reportData.grandTotalCount}
                             </td>
@@ -933,11 +938,11 @@ export const AdminConsole: React.FC<Props> = ({
 
                     {/* Off-screen PNG capture for Revenue Report */}
                     <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-                      <div ref={reportCaptureRef} dir="rtl" className="report-capture-card">
+                      <div ref={reportCaptureRef} dir={dir} className="report-capture-card">
                         <UnifiedPrintHeader
                           brand={brand}
-                          title="تقرير الإخلاءات والإيرادات وصندوق الدفع"
-                          subtitle={`من ${repFrom} إلى ${repTo}`}
+                          title={t.printCheckoutHeader}
+                          subtitle={tf('printPeriodLine', { from: repFrom, to: repTo })}
                           compact
                         />
                         {reportData.paymentSummary && (
@@ -947,9 +952,9 @@ export const AdminConsole: React.FC<Props> = ({
                                 key={k}
                                 className="border border-slate-300 rounded-lg p-1.5 bg-slate-50"
                               >
-                                <div className="font-bold text-slate-600">{k}</div>
+                                <div className="font-bold text-slate-600">{trPayment(k)}</div>
                                 <div className="font-extrabold tabular-nums">
-                                  {(reportData.paymentSummary?.[k] || 0).toLocaleString()} د.ع
+                                  {(reportData.paymentSummary?.[k] || 0).toLocaleString()} {t.currencyIqd}
                                 </div>
                               </div>
                             ))}
@@ -958,9 +963,9 @@ export const AdminConsole: React.FC<Props> = ({
                         <table className="w-full border-collapse text-xs text-center">
                           <thead>
                             <tr className="bg-slate-900 text-white">
-                              <th className="p-2 border border-slate-900">الغرفة</th>
-                              <th className="p-2 border border-slate-900">الإشغالات</th>
-                              <th className="p-2 border border-slate-900">المبلغ</th>
+                              <th className="p-2 border border-slate-900">{t.adminColRoomShort}</th>
+                              <th className="p-2 border border-slate-900">{t.adminColOccShort}</th>
+                              <th className="p-2 border border-slate-900">{t.adminColAmtShort}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -971,19 +976,19 @@ export const AdminConsole: React.FC<Props> = ({
                                   {row.count}
                                 </td>
                                 <td className="p-2 border border-slate-300 tabular-nums">
-                                  {row.totalAmount.toLocaleString()} دينار
+                                  {row.totalAmount.toLocaleString()} {t.currencyDinar}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                           <tfoot>
                             <tr className="bg-slate-200 font-extrabold">
-                              <td className="p-2 border border-slate-400">الإجمالي</td>
+                              <td className="p-2 border border-slate-400">{t.adminTotalShort}</td>
                               <td className="p-2 border border-slate-400 tabular-nums">
                                 {reportData.grandTotalCount}
                               </td>
                               <td className="p-2 border border-slate-400 tabular-nums">
-                                {reportData.grandTotalAmount.toLocaleString()} دينار
+                                {reportData.grandTotalAmount.toLocaleString()} {t.currencyDinar}
                               </td>
                             </tr>
                           </tfoot>
@@ -1000,7 +1005,7 @@ export const AdminConsole: React.FC<Props> = ({
         {/* Rooms Card */}
         <section className="card-custom p-5 flex flex-col">
           <h5 className="font-extrabold text-[var(--theme-accent-primary)] text-base mb-3">
-            إدارة الغرف
+            {t.adminRoomsMgmtTitle}
           </h5>
           <div className="grid grid-cols-12 gap-2 mb-3">
             <input
@@ -1015,9 +1020,9 @@ export const AdminConsole: React.FC<Props> = ({
               onChange={(e) => setRoomType(e.target.value as RoomType)}
               className="hotel-select col-span-4 px-2 py-2 text-sm"
             >
-              {ROOM_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {ROOM_TYPES.map((rt) => (
+                <option key={rt} value={rt}>
+                  {trType(rt)}
                 </option>
               ))}
             </select>
@@ -1025,7 +1030,7 @@ export const AdminConsole: React.FC<Props> = ({
               type="text"
               value={roomBeds}
               onChange={(e) => setRoomBeds(e.target.value)}
-              placeholder="1 أو 1+1"
+              placeholder={t.adminBedsPlaceholder}
               className="hotel-input col-span-2 px-2 py-2 text-sm text-center tabular-nums"
             />
             <button
@@ -1042,18 +1047,18 @@ export const AdminConsole: React.FC<Props> = ({
             <table className="w-full text-center text-xs">
               <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] sticky top-0 font-extrabold">
                 <tr>
-                  <th className="py-2 px-1.5">الرقم</th>
-                  <th className="py-2 px-1.5">النوع</th>
-                  <th className="py-2 px-1.5">الأسرة</th>
-                  <th className="py-2 px-1.5">الحالة</th>
-                  <th className="py-2 px-1.5">إجراء</th>
+                  <th className="py-2 px-1.5">{t.adminColNum}</th>
+                  <th className="py-2 px-1.5">{t.adminColType}</th>
+                  <th className="py-2 px-1.5">{t.adminColBeds}</th>
+                  <th className="py-2 px-1.5">{t.adminColStatus}</th>
+                  <th className="py-2 px-1.5">{t.adminColAction}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--theme-border-soft)]">
                 {appState.rooms.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-6 text-[var(--theme-text-muted)]">
-                      لم تتم إضافة غرف بعد.
+                      {t.adminNoRoomsAdded}
                     </td>
                   </tr>
                 ) : (
@@ -1073,11 +1078,11 @@ export const AdminConsole: React.FC<Props> = ({
                     return (
                       <tr key={rm.id}>
                         <td className="py-2 px-1.5 font-extrabold">{rm.number}</td>
-                        <td className="py-2 px-1.5">{rm.type}</td>
+                        <td className="py-2 px-1.5">{trType(rm.type)}</td>
                         <td className="py-2 px-1.5 tabular-nums">{rm.beds}</td>
                         <td className="py-2 px-1.5">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${badgeCls}`}>
-                            {st}
+                            {trStatus(st)}
                           </span>
                         </td>
                         <td className="py-2 px-1.5">
@@ -1090,7 +1095,7 @@ export const AdminConsole: React.FC<Props> = ({
                                 isMaint ? 'btn-grad-success' : 'btn-grad-secondary'
                               }`}
                             >
-                              {isMaint ? 'تفعيل' : 'صيانة'}
+                              {isMaint ? t.adminMaintActivate : t.adminMaintSet}
                             </button>
                             <button
                               type="button"
@@ -1109,14 +1114,14 @@ export const AdminConsole: React.FC<Props> = ({
                               }
                               className="btn-grad-warning px-2 py-1 rounded-md text-[10px]"
                             >
-                              تعديل
+                              {t.edit}
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteRoomTarget(rm)}
                               className="btn-grad-danger px-2 py-1 rounded-md text-[10px]"
                             >
-                              حذف
+                              {t.delete}
                             </button>
                           </div>
                         </td>
@@ -1134,7 +1139,7 @@ export const AdminConsole: React.FC<Props> = ({
       <section className="card-custom p-5 space-y-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <h5 className="font-extrabold text-[var(--theme-accent-primary)] text-base mb-0">
-            إدارة الشعار والصور والعبارات
+            {t.adminMediaSectionTitle}
           </h5>
         </div>
 
@@ -1143,10 +1148,10 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h6 className="font-bold text-sm text-[var(--theme-accent-primary)] mb-0 inline-flex items-center gap-1.5">
               <Link2 className="w-4 h-4" />
-              <span>الرابط الخاص بهذا الفندق (للنزلاء والفواتير)</span>
+              <span>{t.adminUniqueLinkTitle}</span>
             </h6>
             <span className="text-[11px] font-bold text-[var(--theme-text-muted)]">
-              كل فندق يملك رابطاً مستقلاً خاصاً به فقط
+              {t.adminUniqueLinkBadge}
             </span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -1157,7 +1162,7 @@ export const AdminConsole: React.FC<Props> = ({
               value={hotelUniqueUrl}
               onClick={(e) => e.currentTarget.select()}
               className="hotel-input flex-1 min-w-[220px] px-3 py-2 text-xs font-mono-nums"
-              aria-label="الرابط الخاص بالفندق"
+              aria-label={t.adminUniqueLinkAria}
             />
             <button
               type="button"
@@ -1165,7 +1170,7 @@ export const AdminConsole: React.FC<Props> = ({
               className="btn-grad-primary px-3 py-2 text-xs"
             >
               <Copy className="w-3.5 h-3.5" />
-              <span>نسخ الرابط</span>
+              <span>{t.adminCopyLinkBtn}</span>
             </button>
             <a
               href={hotelUniqueUrl}
@@ -1174,7 +1179,7 @@ export const AdminConsole: React.FC<Props> = ({
               className="btn-grad-secondary px-3 py-2 text-xs no-underline"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>فتح</span>
+              <span>{t.open}</span>
             </a>
             <button
               type="button"
@@ -1183,7 +1188,7 @@ export const AdminConsole: React.FC<Props> = ({
               className="btn-grad-success px-3 py-2 text-xs disabled:opacity-45"
             >
               <QrCode className="w-3.5 h-3.5" />
-              <span>توليد وحفظ باركود الرابط</span>
+              <span>{t.adminGenerateQrBtn}</span>
             </button>
           </div>
         </div>
@@ -1193,19 +1198,19 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="hotel-subtle-box p-3 flex flex-col justify-between gap-3">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <h6 className="font-bold text-sm mb-0">شعار الفندق</h6>
+                <h6 className="font-bold text-sm mb-0">{t.adminLogoTitle}</h6>
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold text-white ${
                     hasCustomLogo ? 'bg-emerald-600' : 'bg-slate-500'
                   }`}
                 >
-                  {hasCustomLogo ? 'مخصص' : 'افتراضي'}
+                  {hasCustomLogo ? t.adminLogoCustom : t.adminLogoDefault}
                 </span>
               </div>
               <div className="bg-white rounded-xl border border-slate-200 p-2 mb-2 min-h-[92px] flex items-center justify-center">
                 <HotelLogo
                   src={getEffectiveLogoSrc(brand)}
-                  alt="شعار الفندق"
+                  alt={t.publicLogoAlt}
                   className="max-h-[80px] max-w-full rounded-lg"
                 />
               </div>
@@ -1223,7 +1228,7 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={() => logoFileRef.current?.click()}
                   className="btn-grad-primary flex-1 py-1.5 text-xs"
                 >
-                  اختيار شعار
+                  {t.adminChooseLogoBtn}
                 </button>
                 <button
                   type="button"
@@ -1231,31 +1236,35 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={handleRemoveLogo}
                   className="btn-grad-danger px-3 py-1.5 text-xs disabled:opacity-45"
                 >
-                  إزالة
+                  {t.remove}
                 </button>
               </div>
             </div>
 
             <div className="border-t border-[var(--theme-border-soft)] pt-3">
               <div className="flex justify-between items-center mb-2">
-                <h6 className="font-bold text-sm mb-0">باركود الفندق (rTm)</h6>
+                <h6 className="font-bold text-sm mb-0">{t.adminHotelQrTitle}</h6>
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold text-white ${
                     effectiveBarcodePreview ? 'bg-emerald-600' : 'bg-slate-500'
                   }`}
                 >
-                  {appState.hotelBarcode ? 'محفوظ للفواتير' : effectiveBarcodePreview ? 'جاهز تلقائياً' : 'غير متوفر'}
+                  {appState.hotelBarcode
+                    ? t.adminQrSavedBadge
+                    : effectiveBarcodePreview
+                      ? t.adminQrAutoBadge
+                      : t.adminQrNoneBadge}
                 </span>
               </div>
               <div className="bg-white rounded-xl border border-slate-200 p-2 mb-2 min-h-[110px] flex items-center justify-center">
                 {effectiveBarcodePreview ? (
                   <img
                     src={effectiveBarcodePreview}
-                    alt="باركود الفندق rTm"
+                    alt={t.printHotelBarcodeAlt}
                     className="max-h-[96px] max-w-full object-contain rounded-lg"
                   />
                 ) : (
-                  <span className="text-xs text-slate-400">لا يوجد باركود</span>
+                  <span className="text-xs text-slate-400">{t.adminNoQrText}</span>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1266,7 +1275,7 @@ export const AdminConsole: React.FC<Props> = ({
                   className="btn-grad-success py-1.5 text-xs disabled:opacity-45"
                 >
                   <QrCode className="w-3.5 h-3.5" />
-                  <span>توليد وحفظ</span>
+                  <span>{t.adminQrGenerateSaveBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -1275,7 +1284,7 @@ export const AdminConsole: React.FC<Props> = ({
                   className="btn-grad-info py-1.5 text-xs disabled:opacity-45"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>تنزيل PNG</span>
+                  <span>{t.adminQrDownloadPngBtn}</span>
                 </button>
               </div>
             </div>
@@ -1285,7 +1294,7 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="hotel-subtle-box p-3 flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <h6 className="font-bold text-sm mb-0">صور الواجهة</h6>
+                <h6 className="font-bold text-sm mb-0">{t.adminCarouselImagesTitle}</h6>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white tabular-nums">
                   {appState.carouselImages.length} / 10
                 </span>
@@ -1293,7 +1302,7 @@ export const AdminConsole: React.FC<Props> = ({
               <div className="grid grid-cols-2 gap-2 mb-3 max-h-[240px] overflow-y-auto">
                 {appState.carouselImages.length === 0 ? (
                   <div className="col-span-2 py-8 text-center text-xs text-[var(--theme-text-muted)]">
-                    لا توجد صور في الواجهة بعد.
+                    {t.adminNoCarouselImages}
                   </div>
                 ) : (
                   appState.carouselImages.map((src, idx) => (
@@ -1306,8 +1315,8 @@ export const AdminConsole: React.FC<Props> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleDeleteCarouselImage(idx)}
-                        className="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
-                        aria-label="حذف الصورة"
+                        className="absolute top-1 end-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
+                        aria-label={t.adminDeletePhotoAria}
                       >
                         ×
                       </button>
@@ -1331,7 +1340,7 @@ export const AdminConsole: React.FC<Props> = ({
                 onClick={() => carouselFileRef.current?.click()}
                 className="btn-grad-success w-full py-2 text-xs"
               >
-                إضافة صور
+                {t.adminAddPhotosBtn}
               </button>
             </div>
           </div>
@@ -1340,7 +1349,7 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="hotel-subtle-box p-3 flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <h6 className="font-bold text-sm mb-0">عبارات الواجهة</h6>
+                <h6 className="font-bold text-sm mb-0">{t.adminCarouselTextsTitle}</h6>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white tabular-nums">
                   {appState.carouselTexts.length} / 10
                 </span>
@@ -1357,7 +1366,7 @@ export const AdminConsole: React.FC<Props> = ({
                       handleAddCarouselText();
                     }
                   }}
-                  placeholder="أضف عبارة..."
+                  placeholder={t.adminAddPhrasePh}
                   className="hotel-input flex-1 px-2.5 py-1.5 text-xs font-bold"
                 />
                 <button
@@ -1372,7 +1381,7 @@ export const AdminConsole: React.FC<Props> = ({
               <div className="space-y-1.5 mb-2 max-h-[200px] overflow-y-auto">
                 {editableTexts.length === 0 ? (
                   <div className="py-6 text-center text-xs text-[var(--theme-text-muted)]">
-                    لا توجد عبارات مضافة.
+                    {t.adminNoPhrases}
                   </div>
                 ) : (
                   editableTexts.map((txt, idx) => (
@@ -1392,7 +1401,7 @@ export const AdminConsole: React.FC<Props> = ({
                         disabled={busy}
                         onClick={() => handleSaveCarouselTextAt(idx)}
                         className="btn-grad-success px-2 py-1 text-xs rounded-lg"
-                        title="حفظ"
+                        title={t.save}
                       >
                         <Check className="w-3 h-3" />
                       </button>
@@ -1401,7 +1410,7 @@ export const AdminConsole: React.FC<Props> = ({
                         disabled={busy}
                         onClick={() => handleDeleteCarouselText(idx)}
                         className="btn-grad-danger px-2 py-1 text-xs rounded-lg"
-                        title="حذف"
+                        title={t.delete}
                       >
                         ×
                       </button>
@@ -1411,7 +1420,7 @@ export const AdminConsole: React.FC<Props> = ({
               </div>
             </div>
             <div className="text-[11px] text-[var(--theme-text-muted)] text-center">
-              تظهر تلقائياً في الواجهة
+              {t.adminPhrasesAutoHint}
             </div>
           </div>
 
@@ -1419,7 +1428,7 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="hotel-subtle-box p-3 flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <h6 className="font-bold text-sm mb-0">صور الغرف</h6>
+                <h6 className="font-bold text-sm mb-0">{t.adminRoomPhotosTitle}</h6>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white tabular-nums">
                   {selectedMediaRoom?.images?.length || 0} / 5
                 </span>
@@ -1430,11 +1439,11 @@ export const AdminConsole: React.FC<Props> = ({
                 className="hotel-select w-full px-2.5 py-1.5 text-xs font-bold mb-2"
               >
                 {appState.rooms.length === 0 ? (
-                  <option value="">لا توجد غرف</option>
+                  <option value="">{t.adminNoRoomsOption}</option>
                 ) : (
                   appState.rooms.map((rm) => (
                     <option key={rm.rowIndex} value={rm.rowIndex}>
-                      غرفة {rm.number} — {rm.type}
+                      {t.publicRoomUnit} {rm.number} — {trType(rm.type)}
                     </option>
                   ))
                 )}
@@ -1443,7 +1452,7 @@ export const AdminConsole: React.FC<Props> = ({
               <div className="grid grid-cols-3 gap-1.5 mb-3 max-h-[190px] overflow-y-auto">
                 {!selectedMediaRoom || (selectedMediaRoom.images || []).length === 0 ? (
                   <div className="col-span-3 py-8 text-center text-xs text-[var(--theme-text-muted)]">
-                    لا توجد صور لهذه الغرفة.
+                    {t.adminNoRoomPhotos}
                   </div>
                 ) : (
                   selectedMediaRoom.images.map((src, idx) => (
@@ -1456,8 +1465,8 @@ export const AdminConsole: React.FC<Props> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleDeleteRoomPhoto(idx)}
-                        className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
-                        aria-label="حذف الصورة"
+                        className="absolute top-0.5 end-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
+                        aria-label={t.adminDeletePhotoAria}
                       >
                         ×
                       </button>
@@ -1481,7 +1490,7 @@ export const AdminConsole: React.FC<Props> = ({
                 onClick={() => roomPhotosFileRef.current?.click()}
                 className="btn-grad-warning w-full py-2 text-xs disabled:opacity-45"
               >
-                إضافة صور
+                {t.adminAddPhotosBtn}
               </button>
             </div>
           </div>
@@ -1497,14 +1506,14 @@ export const AdminConsole: React.FC<Props> = ({
               <div className="flex justify-between items-center mb-3">
                 <h5 className="font-bold text-[var(--theme-accent-primary)] text-sm mb-0 inline-flex items-center gap-1.5">
                   <MapPin className="w-4 h-4" />
-                  <span>موقع الفندق على الخرائط</span>
+                  <span>{t.adminLocationTitle}</span>
                 </h5>
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold text-white ${
                     appState.hotelMapUrl ? 'bg-emerald-600' : 'bg-slate-500'
                   }`}
                 >
-                  {appState.hotelMapUrl ? 'مثبت' : 'غير مثبت'}
+                  {appState.hotelMapUrl ? t.adminLocationPinned : t.adminLocationUnpinned}
                 </span>
               </div>
 
@@ -1514,17 +1523,17 @@ export const AdminConsole: React.FC<Props> = ({
                   dir="ltr"
                   value={hotelMapUrl}
                   onChange={(e) => setHotelMapUrl(e.target.value)}
-                  placeholder="رابط الخرائط أو الإحداثيات"
+                  placeholder={t.adminMapUrlPh}
                   className="hotel-input flex-1 px-3 py-2 text-xs font-mono-nums"
                 />
                 {liveLocationQrPreview && (
                   <div
                     className="border border-slate-300 rounded-lg bg-white p-1 shrink-0"
-                    title="باركود الموقع (C4)"
+                    title={t.printLocationLabel}
                   >
                     <img
                       src={liveLocationQrPreview}
-                      alt="QR الموقع"
+                      alt={t.printLocationQrAlt}
                       className="w-[46px] h-[46px] object-contain block"
                     />
                   </div>
@@ -1539,7 +1548,7 @@ export const AdminConsole: React.FC<Props> = ({
                 className="btn-grad-info px-3 py-2 text-xs"
               >
                 <Compass className="w-3.5 h-3.5" />
-                <span>موقعي الحالي</span>
+                <span>{t.adminMyGpsBtn}</span>
               </button>
               <button
                 type="button"
@@ -1548,7 +1557,7 @@ export const AdminConsole: React.FC<Props> = ({
                 className="btn-grad-primary flex-1 px-3 py-2 text-xs"
               >
                 <MapPin className="w-3.5 h-3.5" />
-                <span>تثبيت الموقع</span>
+                <span>{t.adminPinLocationBtn}</span>
               </button>
               {effectiveMapLink && (
                 <a
@@ -1557,7 +1566,7 @@ export const AdminConsole: React.FC<Props> = ({
                   rel="noopener noreferrer"
                   className="btn-grad-secondary px-3 py-2 text-xs no-underline"
                 >
-                  فتح
+                  {t.open}
                 </a>
               )}
             </div>
@@ -1567,31 +1576,31 @@ export const AdminConsole: React.FC<Props> = ({
           <div className="lg:col-span-7 hotel-subtle-box p-3.5">
             <h5 className="font-bold text-[var(--theme-accent-primary)] text-sm mb-3 inline-flex items-center gap-1.5">
               <Phone className="w-4 h-4" />
-              <span>بيانات التواصل</span>
+              <span>{t.adminContactTitle}</span>
             </h5>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-sm">
               <div className="md:col-span-4">
-                <label className="block text-xs font-bold mb-1">اسم الفندق</label>
+                <label className="block text-xs font-bold mb-1">{t.setupHotelName}</label>
                 <input
                   type="text"
                   value={hotelName}
                   onChange={(e) => setHotelName(e.target.value)}
-                  placeholder="اسم الفندق"
+                  placeholder={t.setupHotelNamePh}
                   className="hotel-input w-full px-3 py-1.5 text-xs"
                 />
               </div>
               <div className="md:col-span-4">
-                <label className="block text-xs font-bold mb-1">العنوان</label>
+                <label className="block text-xs font-bold mb-1">{t.adminAddressLabel}</label>
                 <input
                   type="text"
                   value={hotelAddress}
                   onChange={(e) => setHotelAddress(e.target.value)}
-                  placeholder="المدينة - الشارع"
+                  placeholder={t.setupAddressPh}
                   className="hotel-input w-full px-3 py-1.5 text-xs"
                 />
               </div>
               <div className="md:col-span-4">
-                <label className="block text-xs font-bold mb-1">البريد الإلكتروني</label>
+                <label className="block text-xs font-bold mb-1">{t.setupEmail}</label>
                 <input
                   type="email"
                   dir="ltr"
@@ -1602,7 +1611,7 @@ export const AdminConsole: React.FC<Props> = ({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-xs font-bold mb-1">هاتف 1</label>
+                <label className="block text-xs font-bold mb-1">{t.setupPhone1}</label>
                 <input
                   type="tel"
                   dir="ltr"
@@ -1613,7 +1622,7 @@ export const AdminConsole: React.FC<Props> = ({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-xs font-bold mb-1">هاتف 2</label>
+                <label className="block text-xs font-bold mb-1">{t.setupPhone2}</label>
                 <input
                   type="tel"
                   dir="ltr"
@@ -1624,7 +1633,7 @@ export const AdminConsole: React.FC<Props> = ({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-xs font-bold mb-1">هاتف 3</label>
+                <label className="block text-xs font-bold mb-1">{t.setupPhone3}</label>
                 <input
                   type="tel"
                   dir="ltr"
@@ -1635,7 +1644,7 @@ export const AdminConsole: React.FC<Props> = ({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-xs font-bold mb-1">الواتساب المعتمد</label>
+                <label className="block text-xs font-bold mb-1">{t.setupWhatsappInternal}</label>
                 <input
                   type="tel"
                   dir="ltr"
@@ -1652,7 +1661,7 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={handleSaveContact}
                   className="btn-grad-success w-full py-2 text-xs"
                 >
-                  حفظ
+                  {t.save}
                 </button>
               </div>
             </div>
@@ -1672,14 +1681,14 @@ export const AdminConsole: React.FC<Props> = ({
             className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
           >
             <div className="btn-grad-primary rounded-none flex items-center justify-between px-5 py-3.5 text-white font-extrabold text-sm">
-              <span>تعديل بيانات الموظف</span>
+              <span>{t.adminEditEmpTitle}</span>
               <button type="button" onClick={() => setEditEmp(null)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">اسم الموظف</label>
+                <label className="block text-xs font-bold mb-1">{t.adminEmpNameLabel}</label>
                 <input
                   type="text"
                   value={editEmp.name}
@@ -1689,7 +1698,7 @@ export const AdminConsole: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  الرمز السري (اتركه فارغاً للإبقاء)
+                  {t.adminEmpKeepPassLabel}
                 </label>
                 <input
                   type="text"
@@ -1704,10 +1713,10 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={() => setEditEmp(null)}
                   className="btn-grad-secondary px-4 min-h-[40px] text-xs"
                 >
-                  إلغاء
+                  {t.cancel}
                 </button>
                 <button type="submit" disabled={busy} className="btn-grad-primary px-5 min-h-[40px] text-xs">
-                  حفظ التعديلات
+                  {t.adminSaveChangesBtn}
                 </button>
               </div>
             </div>
@@ -1726,9 +1735,9 @@ export const AdminConsole: React.FC<Props> = ({
             className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl"
           >
             <Trash2 className="w-9 h-9 text-rose-600 mx-auto" />
-            <h4 className="font-extrabold text-base">حذف حساب الموظف</h4>
+            <h4 className="font-extrabold text-base">{t.adminDeleteEmpTitle}</h4>
             <p className="text-xs text-[var(--theme-text-muted)]">
-              هل تريد حذف حساب «{deleteEmpTarget.name}» نهائياً؟
+              {tf('adminDeleteEmpConfirm', { name: deleteEmpTarget.name })}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -1736,7 +1745,7 @@ export const AdminConsole: React.FC<Props> = ({
                 onClick={() => setDeleteEmpTarget(null)}
                 className="btn-grad-secondary min-h-[40px] text-xs"
               >
-                تراجع
+                {t.undo}
               </button>
               <button
                 type="button"
@@ -1744,7 +1753,7 @@ export const AdminConsole: React.FC<Props> = ({
                 onClick={handleConfirmDeleteEmployee}
                 className="btn-grad-danger min-h-[40px] text-xs"
               >
-                تأكيد الحذف
+                {t.adminConfirmDeleteBtn}
               </button>
             </div>
           </div>
@@ -1763,14 +1772,14 @@ export const AdminConsole: React.FC<Props> = ({
             className="w-full max-w-md rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl text-sm"
           >
             <div className="btn-grad-warning rounded-none flex items-center justify-between px-5 py-3.5 font-extrabold text-sm">
-              <span>تعديل بيانات الغرفة</span>
+              <span>{t.adminEditRoomTitle}</span>
               <button type="button" onClick={() => setEditRoom(null)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-3.5">
               <div>
-                <label className="block text-xs font-bold mb-1">رقم الغرفة</label>
+                <label className="block text-xs font-bold mb-1">{t.adminColRoomNumber}</label>
                 <input
                   type="text"
                   value={editRoom.number}
@@ -1779,21 +1788,21 @@ export const AdminConsole: React.FC<Props> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">نوع الغرفة</label>
+                <label className="block text-xs font-bold mb-1">{t.adminRoomTypeLabel}</label>
                 <select
                   value={editRoom.type}
                   onChange={(e) => setEditRoom({ ...editRoom, type: e.target.value as RoomType })}
                   className="hotel-select w-full px-3 py-2"
                 >
-                  {ROOM_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {ROOM_TYPES.map((rt) => (
+                    <option key={rt} value={rt}>
+                      {trType(rt)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">الأسرة</label>
+                <label className="block text-xs font-bold mb-1">{t.adminBedsLabel}</label>
                 <input
                   type="text"
                   value={editRoom.beds}
@@ -1811,8 +1820,8 @@ export const AdminConsole: React.FC<Props> = ({
                   className="w-4 h-4 accent-slate-700"
                 />
                 <span>
-                  الغرفة تحت الصيانة (منع التسكين){' '}
-                  {editRoom.status === 'مشغولة' ? '(غير متاح أثناء الإشغال)' : ''}
+                  {t.adminRoomMaintCheck}{' '}
+                  {editRoom.status === 'مشغولة' ? t.adminRoomMaintOccNote : ''}
                 </span>
               </label>
 
@@ -1822,14 +1831,14 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={() => setEditRoom(null)}
                   className="btn-grad-secondary px-4 min-h-[40px] text-xs"
                 >
-                  إلغاء
+                  {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={busy}
                   className="btn-grad-warning px-5 min-h-[40px] text-xs"
                 >
-                  حفظ
+                  {t.save}
                 </button>
               </div>
             </div>
@@ -1848,17 +1857,17 @@ export const AdminConsole: React.FC<Props> = ({
             className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
           >
             <div className="btn-grad-danger rounded-none flex items-center justify-between px-5 py-3.5 text-white font-extrabold text-sm">
-              <span>حذف الغرفة</span>
+              <span>{t.adminDeleteRoomTitle}</span>
               <button type="button" onClick={() => setDeleteRoomTarget(null)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 text-center space-y-4">
               <p className="font-bold text-sm mb-1">
-                تأكيد حذف الغرفة {deleteRoomTarget.number} نهائياً؟
+                {tf('adminDeleteRoomConfirm', { room: deleteRoomTarget.number })}
               </p>
               <p className="text-xs text-[var(--theme-text-muted)]">
-                سيتم إزالة الغرفة من جدول الحالة.
+                {t.adminDeleteRoomSub}
               </p>
               <div className="flex justify-center gap-3">
                 <button
@@ -1867,14 +1876,14 @@ export const AdminConsole: React.FC<Props> = ({
                   onClick={handleConfirmDeleteRoom}
                   className="btn-grad-danger px-5 min-h-[40px] text-xs"
                 >
-                  حذف
+                  {t.delete}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDeleteRoomTarget(null)}
                   className="btn-grad-secondary px-5 min-h-[40px] text-xs"
                 >
-                  إلغاء
+                  {t.cancel}
                 </button>
               </div>
             </div>

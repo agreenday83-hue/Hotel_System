@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useI18n } from '../lib/i18n';
 import {
   collectHotelUniquePhones,
   generateQrPngDataUrl,
@@ -16,6 +17,7 @@ export const UnifiedPrintHeader: React.FC<{
   compact?: boolean;
   logoOnly?: boolean;
 }> = ({ brand, title, subtitle, serial, compact, logoOnly = false }) => {
+  const { dir, t } = useI18n();
   const phones = collectHotelUniquePhones(brand);
   const locationQrSrc = useMemo(() => {
     const mapUrl = String(brand.hotelMapUrl || '').trim();
@@ -38,7 +40,7 @@ export const UnifiedPrintHeader: React.FC<{
   if (logoOnly) {
     return (
       <div
-        dir="rtl"
+        dir={dir}
         className={`border-b-2 border-slate-900 text-center space-y-1 ${
           compact ? 'pb-2.5 mb-3' : 'pb-3.5 mb-4'
         }`}
@@ -56,7 +58,7 @@ export const UnifiedPrintHeader: React.FC<{
         {subtitle && <div className="text-xs text-slate-600">{subtitle}</div>}
         {serial && (
           <div className="text-xs font-bold font-mono-nums text-slate-800">
-            المرجع: {serial}
+            {t.printRefPrefix} {serial}
           </div>
         )}
       </div>
@@ -65,22 +67,22 @@ export const UnifiedPrintHeader: React.FC<{
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className={`border-b-2 border-slate-900 ${compact ? 'pb-2.5 mb-3' : 'pb-3.5 mb-4'}`}
     >
       <div className="flex items-start justify-between gap-3">
-        {/* Right column in RTL: Hotel Barcode */}
+        {/* Start column: Hotel Barcode */}
         <div className="w-[88px] shrink-0 text-center">
           {barcodeSrc ? (
             <>
               <img
                 src={barcodeSrc}
-                alt="باركود الفندق"
+                alt={t.printHotelBarcodeAlt}
                 referrerPolicy="no-referrer"
                 className="w-[74px] h-[74px] object-contain mx-auto rounded-lg border border-slate-300 bg-white p-1"
               />
               <div className="text-[9px] font-bold text-slate-600 mt-1 leading-tight">
-                الموقع الالكتروني والتواصل
+                {t.printWebsiteContact}
               </div>
             </>
           ) : (
@@ -96,7 +98,7 @@ export const UnifiedPrintHeader: React.FC<{
             className={compact ? 'h-12 mb-1' : 'h-14 mb-1'}
           />
           <div className="text-base sm:text-lg font-extrabold text-slate-900">
-            {brand.hotelName || 'rTm لإدارة الفنادق'}
+            {brand.hotelName || t.defaultBrandTitle}
           </div>
           {brand.hotelAddress && (
             <div className="text-[11px] font-semibold text-slate-700">
@@ -131,22 +133,22 @@ export const UnifiedPrintHeader: React.FC<{
           {subtitle && <div className="text-xs text-slate-600">{subtitle}</div>}
           {serial && (
             <div className="text-xs font-bold font-mono-nums text-slate-800">
-              المرجع: {serial}
+              {t.printRefPrefix} {serial}
             </div>
           )}
         </div>
 
-        {/* Left column in RTL: Hotel Map Location QR */}
+        {/* End column: Hotel Map Location QR */}
         <div className="w-[88px] shrink-0 text-center">
           {locationQrSrc ? (
             <>
               <img
                 src={locationQrSrc}
-                alt="موقع الفندق"
+                alt={t.printLocationQrAlt}
                 className="w-[74px] h-[74px] object-contain mx-auto rounded-lg border border-slate-300 bg-white p-1"
               />
               <div className="text-[9px] font-bold text-slate-600 mt-1 leading-tight">
-                الموقع
+                {t.printLocationLabel}
               </div>
             </>
           ) : (
@@ -231,17 +233,18 @@ export type PrintPayload =
     };
 
 export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload }) => {
+  const { dir, t, tf, trPayment, trStatus, trType } = useI18n();
   if (!payload) return null;
 
   return (
-    <div id="direct-print-sheet" dir="rtl" className="p-4 text-slate-900 bg-white">
+    <div id="direct-print-sheet" dir={dir} className="p-4 text-slate-900 bg-white">
       {(payload.kind === 'invoice' || payload.kind === 'payment_receipt') && (
         <div className="max-w-lg mx-auto">
           <UnifiedPrintHeader
             brand={payload.brand}
             title={
               payload.kind === 'payment_receipt'
-                ? payload.title || 'سند قبض دفعة إقامة'
+                ? payload.title || t.printDefaultReceiptTitle
                 : payload.title
             }
             serial={payload.serial}
@@ -252,7 +255,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
             {payload.rows.map((r, i) => (
               <div key={i} className="flex justify-between items-baseline py-2 text-sm gap-4">
                 <span className="font-bold text-slate-700">{r.label}</span>
-                <span className="font-semibold text-slate-900 text-left tabular-nums">
+                <span className="font-semibold text-slate-900 text-end tabular-nums">
                   {r.value}
                 </span>
               </div>
@@ -269,29 +272,29 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
-            title="خارطة حالة الغرف"
-            subtitle={`التاريخ: ${payload.dateStr}`}
+            title={t.printHotelMapTitle}
+            subtitle={tf('printDateLabel', { date: payload.dateStr })}
             compact
             logoOnly
           />
           <div className="grid grid-cols-6 gap-2 mb-4 text-center text-[11px] font-bold">
             <div className="border border-slate-300 rounded-lg p-2">
-              الإجمالي: {payload.stats.total}
+              {t.printStatsTotal} {payload.stats.total}
             </div>
             <div className="border border-emerald-500 bg-emerald-50 rounded-lg p-2 text-emerald-800">
-              المتاحة: {payload.stats.available}
+              {t.printStatsAvail} {payload.stats.available}
             </div>
             <div className="border border-rose-500 bg-rose-50 rounded-lg p-2 text-rose-800">
-              المشغولة: {payload.stats.occupied}
+              {t.printStatsOcc} {payload.stats.occupied}
             </div>
             <div className="border border-amber-500 bg-amber-50 rounded-lg p-2 text-amber-800">
-              المحجوزة: {payload.stats.reserved}
+              {t.printStatsRes} {payload.stats.reserved}
             </div>
             <div className="border border-sky-500 bg-sky-50 rounded-lg p-2 text-sky-800">
-              التنظيف: {payload.stats.cleaning}
+              {t.printStatsClean} {payload.stats.cleaning}
             </div>
             <div className="border border-slate-500 bg-slate-100 rounded-lg p-2 text-slate-800">
-              الصيانة: {payload.stats.maintenance}
+              {t.printStatsMaint} {payload.stats.maintenance}
             </div>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -309,11 +312,13 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
               return (
                 <div key={rm.number} className={`rounded-lg border p-2 break-inside-avoid ${cls}`}>
                   <div className="flex justify-between items-center text-xs font-bold">
-                    <span>غرفة {rm.number}</span>
-                    <span>{rm.status}</span>
+                    <span>
+                      {t.publicRoomUnit} {rm.number}
+                    </span>
+                    <span>{trStatus(rm.status)}</span>
                   </div>
                   <div className="text-[11px] text-slate-600 mt-1">
-                    {rm.type} · {rm.beds}
+                    {trType(rm.type)} · {rm.beds}
                   </div>
                   {rm.subtitle && (
                     <div className="text-[10px] font-semibold text-slate-700 mt-0.5 truncate">
@@ -334,8 +339,8 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
-            title={`تقرير كروب: ${payload.groupName}`}
-            subtitle={`التاريخ: ${payload.dateStr}`}
+            title={tf('printGroupReportTitle', { name: payload.groupName })}
+            subtitle={tf('printDateLabel', { date: payload.dateStr })}
             compact
           />
           <div className="grid grid-cols-3 gap-2.5">
@@ -345,42 +350,44 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
                 className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 break-inside-avoid text-xs space-y-1"
               >
                 <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                  <span>غرفة {rm.number}</span>
-                  <span>{rm.type || ''}</span>
+                  <span>
+                    {t.publicRoomUnit} {rm.number}
+                  </span>
+                  <span>{rm.type ? trType(rm.type) : ''}</span>
                 </div>
                 <div>
-                  <strong>النزيل:</strong> {rm.guestName || '-'}
+                  <strong>{t.printGuestCol}</strong> {rm.guestName || '-'}
                 </div>
                 <div>
-                  <strong>النزلاء:</strong> {rm.guestsCount} · <strong>الليالي:</strong>{' '}
-                  {rm.nights}
+                  <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
+                  <strong>{t.printNightsCol}</strong> {rm.nights}
                 </div>
                 <div className="text-slate-600">
-                  {rm.fromDate || '-'} إلى {rm.toDate || '-'}
+                  {rm.fromDate || '-'} {t.printToWord} {rm.toDate || '-'}
                 </div>
                 {rm.personPrice ? (
                   <div className="text-[11px] text-slate-700">
-                    سعر الشخص/ليلة: {rm.personPrice.toLocaleString()} د.ع
+                    {t.printPersonRateLine} {rm.personPrice.toLocaleString()} {t.currencyIqd}
                   </div>
                 ) : null}
                 <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                  إجمالي الغرفة: {rm.roomTotal.toLocaleString()} د.ع
+                  {t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
                 </div>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-4 gap-2.5 mt-4 pt-3 border-t-2 border-slate-900 text-center text-xs font-bold">
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              عدد الغرف: {payload.rooms.length}
+              {t.printRoomsCountLine} {payload.rooms.length}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              إجمالي النزلاء: {payload.totalGuests}
+              {t.printTotalGuestsLine} {payload.totalGuests}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              المدة: {payload.durationLabel}
+              {t.printDurationLine} {payload.durationLabel}
             </div>
             <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
-              المجموع الكلي: {payload.grandTotalAmount.toLocaleString()} د.ع
+              {t.printGrandTotalLine} {payload.grandTotalAmount.toLocaleString()} {t.currencyIqd}
             </div>
           </div>
           <div className="text-center mt-4 pt-2 border-t border-slate-300">
@@ -393,25 +400,23 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
-            title="تقرير الإخلاءات والإيرادات وصندوق الدفع"
-            subtitle={`الفترة من ${payload.fromDate} إلى ${payload.toDate}`}
+            title={t.printCheckoutHeader}
+            subtitle={tf('printPeriodLine', { from: payload.fromDate, to: payload.toDate })}
             compact
           />
 
           {payload.paymentSummary && (
             <div className="mb-4 space-y-2">
-              <div className="text-xs font-extrabold text-slate-800">
-                توزيع الصندوق حسب طريقة الدفع (المغادرون):
-              </div>
+              <div className="text-xs font-extrabold text-slate-800">{t.printPayDistTitle}</div>
               <div className="grid grid-cols-6 gap-2 text-center text-[11px]">
                 {['نقدي', 'FIB', 'Zaincash', 'Fastpay', 'Qcard', 'كروب / شركة'].map((k) => (
                   <div
                     key={k}
                     className="border border-slate-300 rounded-lg p-1.5 bg-slate-50"
                   >
-                    <div className="font-bold text-slate-600">{k}</div>
+                    <div className="font-bold text-slate-600">{trPayment(k)}</div>
                     <div className="font-extrabold text-slate-900 tabular-nums mt-0.5">
-                      {(payload.paymentSummary?.[k] || 0).toLocaleString()} د.ع
+                      {(payload.paymentSummary?.[k] || 0).toLocaleString()} {t.currencyIqd}
                     </div>
                   </div>
                 ))}
@@ -422,9 +427,9 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
           {payload.activeAdvanceTotal !== undefined && payload.activeAdvanceTotal > 0 && (
             <div className="mb-4 rounded-lg border border-blue-300 bg-blue-50 p-2.5 text-xs">
               <div className="font-extrabold text-blue-900 mb-1">
-                الدفعات المستلمة مقدماً للنزلاء المقيمين حالياً:{' '}
+                {t.printAdvanceTitle}{' '}
                 <span className="tabular-nums">
-                  {payload.activeAdvanceTotal.toLocaleString()} د.ع
+                  {payload.activeAdvanceTotal.toLocaleString()} {t.currencyIqd}
                 </span>
               </div>
               {payload.activeAdvanceSummary && (
@@ -433,7 +438,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
                     .filter(([, val]) => val > 0)
                     .map(([k, val]) => (
                       <span key={k} className="tabular-nums font-bold">
-                        {k}: {val.toLocaleString()} د.ع
+                        {trPayment(k)}: {val.toLocaleString()} {t.currencyIqd}
                       </span>
                     ))}
                 </div>
@@ -444,9 +449,9 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
           <table className="w-full border-collapse text-xs text-center">
             <thead>
               <tr className="bg-slate-900 text-white">
-                <th className="p-2 border border-slate-900">رقم الغرفة</th>
-                <th className="p-2 border border-slate-900">عدد الإشغالات</th>
-                <th className="p-2 border border-slate-900">المبالغ المستحصلة</th>
+                <th className="p-2 border border-slate-900">{t.printColRoomNo}</th>
+                <th className="p-2 border border-slate-900">{t.printColOccCount}</th>
+                <th className="p-2 border border-slate-900">{t.printColAmount}</th>
               </tr>
             </thead>
             <tbody>
@@ -455,19 +460,19 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
                   <td className="p-2 border border-slate-300 font-bold">{row.room}</td>
                   <td className="p-2 border border-slate-300 tabular-nums">{row.count}</td>
                   <td className="p-2 border border-slate-300 tabular-nums">
-                    {row.totalAmount.toLocaleString()} دينار
+                    {row.totalAmount.toLocaleString()} {t.currencyDinar}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="bg-slate-200 font-extrabold">
-                <td className="p-2 border border-slate-400">الإجمالي الكلي</td>
+                <td className="p-2 border border-slate-400">{t.printGrandTotalLabel}</td>
                 <td className="p-2 border border-slate-400 tabular-nums">
                   {payload.grandTotalCount}
                 </td>
                 <td className="p-2 border border-slate-400 tabular-nums">
-                  {payload.grandTotalAmount.toLocaleString()} دينار
+                  {payload.grandTotalAmount.toLocaleString()} {t.currencyDinar}
                 </td>
               </tr>
             </tfoot>

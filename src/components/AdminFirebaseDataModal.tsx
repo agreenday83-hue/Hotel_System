@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import type { AdminFirebaseDataResponse, AuditLogCategory } from '../types';
 
 interface Props {
@@ -20,14 +21,6 @@ interface Props {
 }
 
 type DataTab = 'logs' | 'archive' | 'rooms';
-
-const CATEGORY_LABELS: Record<'ALL' | AuditLogCategory, string> = {
-  ALL: 'كل عمليات التتبع',
-  checkin: 'تتبع التسكين',
-  extend: 'تتبع التمديد',
-  checkout: 'تتبع الإخلاءات',
-  booking: 'تتبع الحجوزات',
-};
 
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -50,11 +43,23 @@ function escapeCsvCell(val: unknown): string {
 }
 
 export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAlert }) => {
+  const { t, tf, trStatus, trType, trPayment, trError, isRtl } = useI18n();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<AdminFirebaseDataResponse | null>(null);
   const [activeTab, setActiveTab] = useState<DataTab>('logs');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | AuditLogCategory>('ALL');
+
+  const categoryLabels: Record<'ALL' | AuditLogCategory, string> = useMemo(
+    () => ({
+      ALL: t.auditCatAll,
+      checkin: t.auditCatCheckin,
+      extend: t.auditCatExtend,
+      checkout: t.auditCatCheckout,
+      booking: t.auditCatBooking,
+    }),
+    [t]
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -63,14 +68,14 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
       setData(res);
     } catch (err) {
       showAlert(
-        'تعذر جلب البيانات',
-        err instanceof Error ? err.message : 'تعذر قراءة البيانات من Firebase.',
+        t.auditFetchErrTitle,
+        err instanceof Error ? trError(err.message) : t.auditFetchErrFallback,
         'error'
       );
     } finally {
       setLoading(false);
     }
-  }, [showAlert]);
+  }, [showAlert, t.auditFetchErrTitle, t.auditFetchErrFallback, trError]);
 
   useEffect(() => {
     if (open) {
@@ -117,38 +122,24 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
     const dateStamp = new Date().toISOString().slice(0, 10);
     let headers: string[] = [];
     let rows: string[][] = [];
-    let fileSuffix = activeTab;
+    const fileSuffix = activeTab;
 
     if (activeTab === 'logs') {
-      headers = ['التاريخ والوقت', 'العملية', 'التصنيف', 'المنفذ', 'الدور', 'الهدف', 'التفاصيل'];
+      headers = t.csvLogHeaders.split('|');
       rows = filteredLogs.map((l) => [
         l.timestampDisplay,
         l.action,
-        CATEGORY_LABELS[l.category] || l.category,
+        categoryLabels[l.category] || l.category,
         l.actorName,
         l.actorRole,
         l.target,
         l.details,
       ]);
     } else if (activeTab === 'archive') {
-      headers = [
-        'الغرفة',
-        'النوع',
-        'النزيل',
-        'الشركة / الكروب',
-        'الهاتف',
-        'من',
-        'إلى',
-        'الليالي',
-        'الإجمالي',
-        'المدفوع',
-        'طريقة الدفع',
-        'تم الإخلاء بواسطة',
-        'سجل التتبع',
-      ];
+      headers = t.csvArchiveHeaders.split('|');
       rows = filteredArchive.map((a) => [
         a.roomNumber,
-        a.roomType,
+        trType(a.roomType),
         a.guestName,
         a.companyName,
         a.phone,
@@ -157,27 +148,17 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
         String(a.nights),
         String(a.totalAmount ?? ''),
         String(a.paidAmount ?? ''),
-        String(a.paymentMethod ?? ''),
+        trPayment(String(a.paymentMethod ?? '')),
         a.checkedOutBy,
         a.lastModifiedBy,
       ]);
     } else {
-      headers = [
-        'الغرفة',
-        'النوع',
-        'الأسرة',
-        'الحالة',
-        'النزيل الحالي',
-        'الشركة',
-        'سجل التعديلات',
-        'الحجز المسبق',
-        'منفذ الحجز',
-      ];
+      headers = t.csvRoomHeaders.split('|');
       rows = filteredRooms.map((r) => [
         r.number,
-        String(r.type),
+        trType(String(r.type)),
         r.beds,
-        String(r.status),
+        trStatus(String(r.status)),
         r.guestName,
         r.companyName,
         r.lastModifiedBy,
@@ -199,6 +180,8 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
 
   if (!open) return null;
 
+  const dirArrow = isRtl ? '←' : '→';
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-5"
@@ -214,10 +197,10 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
             <Database className="w-5 h-5 shrink-0" />
             <div>
               <h4 className="font-extrabold text-sm sm:text-base mb-0">
-                مركز بيانات Firebase وتتبع العمليات
+                {t.auditModalTitle}
               </h4>
               <p className="text-[11px] text-white/85 mb-0">
-                خاص بالمدير فقط — تتبع التسكين والتمديد والإخلاءات والحجوزات والأرشيف وسجلات الغرف
+                {t.auditModalSubtitle}
               </p>
             </div>
           </div>
@@ -225,7 +208,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
-            aria-label="إغلاق"
+            aria-label={t.close}
           >
             <X className="w-4 h-4" />
           </button>
@@ -236,12 +219,12 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
           <div className="flex flex-wrap items-center gap-3">
             {data?.projectId && (
               <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                المشروع: <span dir="ltr">{data.projectId}</span>
+                {t.auditProjectLabel} <span dir="ltr">{data.projectId}</span>
               </span>
             )}
             {data?.hotelId && (
               <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                معرف الفندق: <span dir="ltr">{data.hotelId}</span>
+                {t.auditHotelIdLabel} <span dir="ltr">{data.hotelId}</span>
               </span>
             )}
             {data?.ownerEmail && (
@@ -251,12 +234,12 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
             )}
             {data?.licenseExpiryDate && (
               <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                الصلاحية لغاية: <span dir="ltr">{data.licenseExpiryDate}</span>
+                {t.auditExpiryLabel} <span dir="ltr">{data.licenseExpiryDate}</span>
               </span>
             )}
             <span className="inline-flex items-center gap-1 font-bold text-[var(--theme-text-muted)]">
               <Users className="w-3.5 h-3.5" />
-              <span>الموظفون: {data?.employees.length ?? 0}</span>
+              <span>{t.auditEmployeesLabel} {data?.employees.length ?? 0}</span>
             </span>
           </div>
 
@@ -268,7 +251,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               className="btn-grad-info px-3 py-1.5 text-xs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>تحديث</span>
+              <span>{t.auditRefreshBtn}</span>
             </button>
             <button
               type="button"
@@ -277,7 +260,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               className="btn-grad-success px-3 py-1.5 text-xs"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>تصدير CSV</span>
+              <span>{t.auditExportCsvBtn}</span>
             </button>
           </div>
         </div>
@@ -295,7 +278,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>سجل تتبع العمليات ({data?.auditLogs.length ?? 0})</span>
+              <span>{tf('auditTabLogs', { count: data?.auditLogs.length ?? 0 })}</span>
             </button>
             <button
               type="button"
@@ -307,7 +290,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               }`}
             >
               <Archive className="w-3.5 h-3.5" />
-              <span>أرشيف الإخلاءات ({data?.archive.length ?? 0})</span>
+              <span>{tf('auditTabArchive', { count: data?.archive.length ?? 0 })}</span>
             </button>
             <button
               type="button"
@@ -319,19 +302,19 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               }`}
             >
               <BedDouble className="w-3.5 h-3.5" />
-              <span>سجلات الغرف ({data?.rooms.length ?? 0})</span>
+              <span>{tf('auditTabRooms', { count: data?.rooms.length ?? 0 })}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
             <div className={`relative ${activeTab === 'logs' ? 'sm:col-span-8' : 'sm:col-span-12'}`}>
-              <Search className="w-4 h-4 text-[var(--theme-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--theme-text-muted)] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="بحث بالاسم، رقم الغرفة، الموظف، الشركة، أو التفاصيل..."
-                className="hotel-input w-full pr-9 pl-3 py-2 text-xs"
+                placeholder={t.auditSearchPh}
+                className="hotel-input w-full ps-9 pe-3 py-2 text-xs"
               />
             </div>
             {activeTab === 'logs' && (
@@ -341,9 +324,9 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
                   onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | AuditLogCategory)}
                   className="hotel-select w-full px-3 py-2 text-xs font-bold"
                 >
-                  {(Object.keys(CATEGORY_LABELS) as Array<'ALL' | AuditLogCategory>).map((k) => (
+                  {(Object.keys(categoryLabels) as Array<'ALL' | AuditLogCategory>).map((k) => (
                     <option key={k} value={k}>
-                      {CATEGORY_LABELS[k]}
+                      {categoryLabels[k]}
                     </option>
                   ))}
                 </select>
@@ -358,7 +341,7 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
             <div className="py-16 text-center space-y-3">
               <div className="w-9 h-9 border-4 border-[var(--theme-accent-primary)] border-t-transparent rounded-full animate-spin mx-auto" />
               <p className="text-xs font-bold text-[var(--theme-text-muted)]">
-                جاري تحميل السجلات من Firebase Firestore...
+                {t.auditLoadingMsg}
               </p>
             </div>
           ) : (
@@ -366,21 +349,21 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               {/* Tab 1: Operations Tracking */}
               {activeTab === 'logs' && (
                 <div className="overflow-x-auto rounded-xl border border-[var(--theme-border-soft)]">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] font-extrabold">
                       <tr>
-                        <th className="py-2.5 px-3 whitespace-nowrap">التاريخ والوقت</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">العملية</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">المنفذ</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">الهدف</th>
-                        <th className="py-2.5 px-3">التفاصيل</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{t.auditColTime}</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{t.auditColAction}</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{t.auditColActor}</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{t.auditColTarget}</th>
+                        <th className="py-2.5 px-3">{t.auditColDetails}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--theme-border-soft)]">
                       {filteredLogs.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-10 text-center text-[var(--theme-text-muted)]">
-                            لا توجد عمليات مسجلة مطابقة للبحث حالياً.
+                            {t.auditNoLogs}
                           </td>
                         </tr>
                       ) : (
@@ -392,19 +375,19 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className="font-extrabold">{log.action}</span>
                               <span className="block text-[10px] text-[var(--theme-text-muted)]">
-                                {CATEGORY_LABELS[log.category] || log.category}
+                                {categoryLabels[log.category] || log.category}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className="font-bold">{log.actorName}</span>
                               <span
-                                className={`mr-1.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                                className={`ms-1.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
                                   log.actorRole === 'ADMIN'
                                     ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                                     : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                                 }`}
                               >
-                                {log.actorRole === 'ADMIN' ? 'Admin' : 'موظف'}
+                                {log.actorRole === 'ADMIN' ? t.loginAdminLabel : t.auditRoleEmp}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 font-bold whitespace-nowrap">
@@ -424,37 +407,37 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               {/* Tab 2: Checkout Archive */}
               {activeTab === 'archive' && (
                 <div className="overflow-x-auto rounded-xl border border-[var(--theme-border-soft)]">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] font-extrabold">
                       <tr>
-                        <th className="py-2.5 px-3">الغرفة</th>
-                        <th className="py-2.5 px-3">النزيل / الشركة</th>
-                        <th className="py-2.5 px-3">الفترة</th>
-                        <th className="py-2.5 px-3">المبلغ والدفع</th>
-                        <th className="py-2.5 px-3">تتبع الإخلاء والتعديل</th>
+                        <th className="py-2.5 px-3">{t.adminColRoomShort}</th>
+                        <th className="py-2.5 px-3">{t.auditColGuestCompany}</th>
+                        <th className="py-2.5 px-3">{t.auditColPeriod}</th>
+                        <th className="py-2.5 px-3">{t.auditColAmountPay}</th>
+                        <th className="py-2.5 px-3">{t.auditColTrack}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--theme-border-soft)]">
                       {filteredArchive.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-10 text-center text-[var(--theme-text-muted)]">
-                            لا توجد سجلات إخلاء مؤرشفة بعد.
+                            {t.auditNoArchive}
                           </td>
                         </tr>
                       ) : (
                         filteredArchive.map((a) => (
                           <tr key={a.id} className="hover:bg-[var(--theme-surface-light)]/60">
                             <td className="py-2.5 px-3 font-extrabold whitespace-nowrap">
-                              غرفة {a.roomNumber}
+                              {t.publicRoomUnit} {a.roomNumber}
                               <span className="block text-[10px] font-normal text-[var(--theme-text-muted)]">
-                                {a.roomType}
+                                {trType(a.roomType)}
                               </span>
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="font-bold">{a.guestName || '-'}</div>
                               {a.companyName && (
                                 <div className="text-[11px] text-amber-700 dark:text-amber-300 font-bold">
-                                  كروب/شركة: {a.companyName}
+                                  {t.auditCompanyInline} {a.companyName}
                                 </div>
                               )}
                               {a.phone && (
@@ -464,26 +447,28 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
                               )}
                             </td>
                             <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-[11px]">
-                              <div>{a.fromDate || '-'} ← {a.toDate || '-'}</div>
-                              <div className="text-[var(--theme-text-muted)]">{a.nights} ليلة • {a.guestsCount} نزيل</div>
+                              <div>{a.fromDate || '-'} {dirArrow} {a.toDate || '-'}</div>
+                              <div className="text-[var(--theme-text-muted)]">
+                                {a.nights} {t.nightSingle} • {a.guestsCount} {t.guestsUnit}
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 tabular-nums whitespace-nowrap">
                               <div className="font-extrabold text-emerald-600 dark:text-emerald-400">
                                 {typeof a.totalAmount === 'number'
-                                  ? `${a.totalAmount.toLocaleString()} د.ع`
+                                  ? `${a.totalAmount.toLocaleString()} ${t.currencyIqd}`
                                   : a.totalDisplay}
                               </div>
                               <div className="text-[11px] text-[var(--theme-text-muted)]">
-                                {a.paymentMethod || 'نقدي'}
+                                {trPayment(a.paymentMethod || 'نقدي')}
                               </div>
                             </td>
                             <td className="py-2.5 px-3 text-[11px] space-y-1 max-w-xs">
                               {a.checkedOutBy && (
-                                <div className="font-bold">إخلاء: {a.checkedOutBy}</div>
+                                <div className="font-bold">{t.auditCheckoutBy} {a.checkedOutBy}</div>
                               )}
                               {a.lastModifiedBy && (
                                 <div className="text-[var(--theme-text-muted)]">
-                                  التتبع: {a.lastModifiedBy}
+                                  {t.auditTrackBy} {a.lastModifiedBy}
                                 </div>
                               )}
                             </td>
@@ -498,42 +483,42 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
               {/* Tab 3: Live Rooms Snapshot */}
               {activeTab === 'rooms' && (
                 <div className="overflow-x-auto rounded-xl border border-[var(--theme-border-soft)]">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] font-extrabold">
                       <tr>
-                        <th className="py-2.5 px-3">الغرفة</th>
-                        <th className="py-2.5 px-3">الحالة</th>
-                        <th className="py-2.5 px-3">الإشغال الحالي</th>
-                        <th className="py-2.5 px-3">الحجز المسبق</th>
-                        <th className="py-2.5 px-3">سجل التتبع على الغرفة</th>
+                        <th className="py-2.5 px-3">{t.adminColRoomShort}</th>
+                        <th className="py-2.5 px-3">{t.adminColStatus}</th>
+                        <th className="py-2.5 px-3">{t.auditColCurrOcc}</th>
+                        <th className="py-2.5 px-3">{t.auditColAdvRes}</th>
+                        <th className="py-2.5 px-3">{t.auditColRoomTrail}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--theme-border-soft)]">
                       {filteredRooms.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-10 text-center text-[var(--theme-text-muted)]">
-                            لا توجد غرف مطابقة.
+                            {t.auditNoRooms}
                           </td>
                         </tr>
                       ) : (
                         filteredRooms.map((r) => (
                           <tr key={r.id} className="hover:bg-[var(--theme-surface-light)]/60">
                             <td className="py-2.5 px-3 whitespace-nowrap">
-                              <div className="font-extrabold">غرفة {r.number}</div>
+                              <div className="font-extrabold">{t.publicRoomUnit} {r.number}</div>
                               <div className="text-[11px] text-[var(--theme-text-muted)]">
-                                {r.type} • {r.beds} أسرة
+                                {trType(r.type)} • {tf('publicBedsCountLabel', { beds: r.beds })}
                               </div>
                             </td>
                             <td className="py-2.5 px-3 font-bold whitespace-nowrap">
-                              {r.status}
+                              {trStatus(r.status)}
                             </td>
                             <td className="py-2.5 px-3 text-[11px]">
                               {r.status === 'مشغولة' ? (
                                 <>
                                   <div className="font-bold">{r.guestName || '-'}</div>
-                                  {r.companyName && <div>شركة: {r.companyName}</div>}
+                                  {r.companyName && <div>{t.auditCompanyShort} {r.companyName}</div>}
                                   <div className="text-[var(--theme-text-muted)] tabular-nums">
-                                    {r.fromDate || '-'} ← {r.toDate || '-'}
+                                    {r.fromDate || '-'} {dirArrow} {r.toDate || '-'}
                                   </div>
                                 </>
                               ) : (

@@ -4,10 +4,12 @@ import {
   Building2,
   CheckCircle2,
   Download,
+  Languages,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWA';
+import { LANGUAGE_OPTIONS, useI18n } from '../lib/i18n';
 import {
   getEffectiveLogoSrc,
   PROGRAM_ICON_URL,
@@ -75,12 +77,13 @@ export const ProgramIconImg: React.FC<{
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const { t } = useI18n();
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
+    <div className="fixed bottom-20 md:bottom-4 end-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
       <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-      <span>وضع عدم الاتصال — يتم عرض البيانات المخزنة</span>
+      <span>{t.offlineBanner}</span>
     </div>
   );
 };
@@ -90,6 +93,7 @@ export const PWAInstallControl: React.FC<{
   brand?: Partial<HotelBrandInfo> | null;
 }> = ({ hotelName, brand }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { t } = useI18n();
   const [showModal, setShowModal] = useState(false);
 
   if (isInstalled) return null;
@@ -98,8 +102,8 @@ export const PWAInstallControl: React.FC<{
   const deviceLabel = isIOS
     ? 'iPhone / iPad'
     : isAndroid
-      ? 'أندرويد / Google Play'
-      : 'الكمبيوتر / المتصفح';
+      ? t.pwaAndroidLabel
+      : t.pwaDesktopLabel;
 
   const handleClick = async () => {
     if (isInstallable) {
@@ -117,7 +121,7 @@ export const PWAInstallControl: React.FC<{
         className="btn install-desktop-btn px-3 py-2 text-xs min-h-[38px] whitespace-nowrap shrink-0"
       >
         <Download className="w-4 h-4" />
-        <span>تثبيت التطبيق</span>
+        <span>{t.pwaInstallBtn}</span>
       </button>
 
       {showModal && (
@@ -130,12 +134,12 @@ export const PWAInstallControl: React.FC<{
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 bg-[#0f172a] text-white">
-              <h5 className="font-bold text-base mb-0">تثبيت التطبيق</h5>
+              <h5 className="font-bold text-base mb-0">{t.pwaInstallModalTitle}</h5>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="w-8 h-8 rounded-lg bg-white/15 border border-white/30 text-white font-extrabold flex items-center justify-center cursor-pointer"
-                aria-label="إغلاق"
+                aria-label={t.close}
               >
                 ×
               </button>
@@ -148,32 +152,29 @@ export const PWAInstallControl: React.FC<{
                 />
               </div>
               <h6 className="font-bold text-base text-[var(--theme-accent-primary)] mb-1">
-                {hotelName || 'rTm لإدارة الفنادق'}
+                {hotelName || t.defaultBrandTitle}
               </h6>
               <div>
                 <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-600 text-white">
                   {deviceLabel}
                 </span>
               </div>
-              <p className="text-xs text-[var(--theme-text-muted)]">
-                ثبّت التطبيق للعمل بملء الشاشة مع دعم التغليف للنشر على Google Play (TWA).
-              </p>
+              <p className="text-xs text-[var(--theme-text-muted)]">{t.pwaModalLead}</p>
 
-              <div className="text-right hotel-subtle-box p-3 text-xs font-semibold leading-relaxed">
+              <div className="text-start hotel-subtle-box p-3 text-xs font-semibold leading-relaxed">
                 {isIOS ? (
                   <ol className="list-decimal list-inside space-y-1.5">
-                    <li>اضغط على زر مشاركة (Share) أسفل متصفح Safari.</li>
-                    <li>اختر إضافة إلى الشاشة الرئيسية (Add to Home Screen).</li>
-                    <li>اضغط إضافة لتشغيل التطبيق بوضع ملء الشاشة.</li>
+                    <li>{t.pwaIosStep1}</li>
+                    <li>{t.pwaIosStep2}</li>
+                    <li>{t.pwaIosStep3}</li>
                   </ol>
                 ) : (
                   <ol className="list-decimal list-inside space-y-1.5">
                     <li>
-                      <strong>Android (Chrome):</strong> افتح قائمة المتصفح (⋮) واختر تثبيت التطبيق
-                      (Install App).
+                      <strong>{t.pwaAndroidChromeTitle}</strong> {t.pwaAndroidChromeStep}
                     </li>
                     <li>
-                      <strong>الكمبيوتر:</strong> اضغط أيقونة التثبيت في شريط العنوان أو القائمة.
+                      <strong>{t.pwaDesktopTitle}</strong> {t.pwaDesktopStep}
                     </li>
                   </ol>
                 )}
@@ -189,7 +190,7 @@ export const PWAInstallControl: React.FC<{
                     }}
                     className="btn-grad-success px-5 py-2.5 text-xs"
                   >
-                    تثبيت الآن
+                    {t.pwaInstallConfirm}
                   </button>
                 )}
                 <button
@@ -197,9 +198,94 @@ export const PWAInstallControl: React.FC<{
                   onClick={() => setShowModal(false)}
                   className="btn-grad-secondary px-5 py-2.5 text-xs"
                 >
-                  إغلاق
+                  {t.close}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export const LanguageSwitcherButton: React.FC = () => {
+  const { lang, setLang, t } = useI18n();
+  const [open, setOpen] = useState(false);
+
+  const currentOpt = LANGUAGE_OPTIONS.find((opt) => opt.id === lang) || LANGUAGE_OPTIONS[0];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="btn bg-white/15 hover:bg-white/25 border border-white/25 text-white px-2.5 sm:px-3 py-1.5 text-xs font-extrabold min-h-[38px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+        aria-label={t.languageModalTitle}
+        title={t.languageModalTitle}
+      >
+        <Languages className="w-4 h-4 shrink-0" />
+        <span>{t.languageBtnLabel}</span>
+        <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-bold">
+          {currentOpt.badge}
+        </span>
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          onClick={() => setOpen(false)}
+        >
+          <div className="hotel-theme-modal-box max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--theme-border-soft)] font-extrabold text-sm text-[var(--theme-text-main)]">
+              <span className="inline-flex items-center gap-2">
+                <Languages className="w-4 h-4 text-[var(--theme-accent-primary)]" />
+                <span>{t.languageModalTitle}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-xl font-extrabold leading-none px-1 cursor-pointer text-[var(--theme-text-main)]"
+                aria-label={t.close}
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-4 flex flex-col gap-2.5">
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = lang === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setLang(opt.id);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-extrabold cursor-pointer transition text-start ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-slate-900 dark:border-slate-400 dark:bg-[#2b2f36] dark:text-white'
+                        : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)]'
+                    }`}
+                  >
+                    <span className="flex flex-col items-start">
+                      <span>{opt.nativeName}</span>
+                      <span className="text-[11px] font-semibold text-[var(--theme-text-muted)]">
+                        {opt.subLabel}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[11px] font-bold">
+                        {opt.badge}
+                      </span>
+                      <span className="w-4 text-center">{active ? '✓' : ''}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              <p className="text-[11px] text-[var(--theme-text-muted)] leading-relaxed pt-1 mb-0 text-start">
+                {t.languageModalHint}
+              </p>
             </div>
           </div>
         </div>
@@ -212,24 +298,25 @@ export const ThemeSwitcherButton: React.FC<{
   theme: ColorTheme;
   onChange: (t: ColorTheme) => void;
 }> = ({ theme, onChange }) => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   const items: Array<{ key: ColorTheme; label: string; icon: string }> = [
-    { key: 'navy', label: 'كلاسك', icon: '🌊' },
-    { key: 'warm', label: 'دافئ', icon: '☀️' },
-    { key: 'dark', label: 'ليلي', icon: '🌙' },
+    { key: 'navy', label: t.themeClassicShort, icon: '🌊' },
+    { key: 'warm', label: t.themeWarmShort, icon: '☀️' },
+    { key: 'dark', label: t.themeDarkShort, icon: '🌙' },
   ];
 
   return (
     <>
-      <div className="theme-toggle-bar" role="group" aria-label="اختيار مظهر الألوان">
+      <div className="theme-toggle-bar" role="group" aria-label={t.themeAriaLabel}>
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-[var(--theme-text-main)]"
         >
           <span>🎨</span>
-          <span>المظهر</span>
+          <span>{t.themeLabel}</span>
         </button>
       </div>
 
@@ -240,12 +327,12 @@ export const ThemeSwitcherButton: React.FC<{
         >
           <div className="hotel-theme-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--theme-border-soft)] font-extrabold text-sm">
-              <span>🎨 اختيار المظهر</span>
+              <span>{t.themeModalTitle}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 className="text-xl font-extrabold leading-none px-1 cursor-pointer"
-                aria-label="إغلاق"
+                aria-label={t.close}
               >
                 ×
               </button>
@@ -295,6 +382,7 @@ export const AlertModal: React.FC<{
   alert: AlertState;
   onDismiss: () => void;
 }> = ({ alert, onDismiss }) => {
+  const { t } = useI18n();
   if (!alert.open) return null;
 
   const toneConfig = {
@@ -333,7 +421,7 @@ export const AlertModal: React.FC<{
           onClick={onDismiss}
           className="btn-grad-primary px-8 py-2.5 text-sm min-h-[42px]"
         >
-          موافق
+          {t.ok}
         </button>
       </div>
     </div>

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import {
   calcNightsBetweenDates,
   captureStructuredReceiptToPngAndShare,
@@ -70,6 +71,7 @@ export const RoomDetailModal: React.FC<Props> = ({
   onPrint,
   showAlert,
 }) => {
+  const { t, tf, trStatus, trPayment, trError, dir, dateLocale } = useI18n();
   const [companyName, setCompanyName] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -232,7 +234,7 @@ export const RoomDetailModal: React.FC<Props> = ({
       if (found.company && !companyName.trim()) {
         handleCompanyChange(found.company);
       }
-      setStayAutoHint('نزيل مسجل مسبقاً: تم إكمال البيانات تلقائياً.');
+      setStayAutoHint(t.rmAutoHintStay);
     } else {
       setStayAutoHint('');
     }
@@ -246,7 +248,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     if (found) {
       if (found.name && !guestName.trim()) setGuestName(found.name);
       if (found.company && !companyName.trim()) handleCompanyChange(found.company);
-      setStayAutoHint('رقم مسجل مسبقاً: تم إكمال اسم النزيل تلقائياً.');
+      setStayAutoHint(t.rmAutoHintPhone);
     }
   };
 
@@ -260,7 +262,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     const found = knownGuests.find((g) => g.name.trim().toLowerCase() === clean);
     if (found && found.phone) {
       setResPhone(found.phone);
-      setResAutoHint('زبون مسجل مسبقاً: تم إكمال الجوال تلقائياً.');
+      setResAutoHint(t.rmAutoHintRes);
     } else {
       setResAutoHint('');
     }
@@ -273,7 +275,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     const found = knownGuests.find((g) => g.phone.replace(/\s+/g, '') === clean);
     if (found && found.name && !resCustomerName.trim()) {
       setResCustomerName(found.name);
-      setResAutoHint('رقم مسجل مسبقاً: تم إكمال اسم الزبون تلقائياً.');
+      setResAutoHint(t.rmAutoHintResPhone);
     }
   };
 
@@ -282,11 +284,9 @@ export const RoomDetailModal: React.FC<Props> = ({
     if (isCompanyLocked) return;
     const num = parseNumericValue(val);
     if (discountType === 'percent' && num > 100) {
-      showAlert('تنبيه الخصم', 'نسبة الخصم لا يمكن أن تتجاوز 100%.', 'warn', () =>
-        setDiscountInput('100')
-      );
+      showAlert(t.rmAlertWarnDiscTitle, t.rmDiscExceedPct, 'warn', () => setDiscountInput('100'));
     } else if (discountType === 'amount' && pricing.grossTotal > 0 && num > pricing.grossTotal) {
-      showAlert('تنبيه الخصم', 'مبلغ الخصم أكبر من الإجمالي قبل الخصم.', 'warn', () =>
+      showAlert(t.rmAlertWarnDiscTitle, t.rmDiscExceedGross, 'warn', () =>
         setDiscountInput(String(pricing.grossTotal))
       );
     }
@@ -298,8 +298,11 @@ export const RoomDetailModal: React.FC<Props> = ({
     const p = parseNumericValue(val);
     if (p > pricing.finalTotal) {
       showAlert(
-        'تجاوز المبلغ',
-        `المدفوع (${p.toLocaleString()}) أكبر من الإجمالي المستحق (${pricing.finalTotal.toLocaleString()}). سيتم تصفيره.`,
+        t.rmAlertExceedPaidTitle,
+        tf('rmAlertExceedPaidMsg', {
+          paid: p.toLocaleString(),
+          total: pricing.finalTotal.toLocaleString(),
+        }),
         'warn',
         () => setPaidAmount('')
       );
@@ -311,8 +314,11 @@ export const RoomDetailModal: React.FC<Props> = ({
     const d = parseNumericValue(val);
     if (d > resTotal) {
       showAlert(
-        'تجاوز العربون',
-        `العربون (${d.toLocaleString()}) أكبر من الإجمالي (${resTotal.toLocaleString()}). سيتم تصفيره.`,
+        t.rmAlertExceedDepTitle,
+        tf('rmAlertExceedDepMsg', {
+          dep: d.toLocaleString(),
+          total: resTotal.toLocaleString(),
+        }),
         'warn',
         () => setResDeposit('')
       );
@@ -346,13 +352,13 @@ export const RoomDetailModal: React.FC<Props> = ({
   const handleConfirmCleaningDone = async () => {
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن إتمام التنظيف لغرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoClean', { room: room.number }));
       const next = await api.setRoomCleaningDone(room.rowIndex);
       SoundFX.playOperation();
       onStateUpdated(next);
-      showAlert('تم التأكيد', 'تم إتمام التنظيف وأصبحت الغرفة متاحة الآن.', 'success');
+      showAlert(t.rmCleanDoneTitle, t.rmCleanDoneMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تحديث حالة التنظيف.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -360,24 +366,24 @@ export const RoomDetailModal: React.FC<Props> = ({
 
   const handleQuickSaveGuestEdit = async () => {
     if (isBlocked) {
-      return showAlert('الغرفة غير متاحة للتسكين', 'يجب إنهاء التنظيف أو الصيانة أولاً.', 'warn');
+      return showAlert(t.rmErrRoomBlockedTitle, t.rmErrRoomBlockedMsg, 'warn');
     }
-    if (!guestName.trim()) return showAlert('تنبيه', 'أدخل اسم النزيل.', 'warn');
-    if (!phone.trim()) return showAlert('تنبيه', 'أدخل رقم الجوال.', 'warn');
+    if (!guestName.trim()) return showAlert(t.notice, t.rmErrEnterGuest, 'warn');
+    if (!phone.trim()) return showAlert(t.notice, t.rmErrEnterPhone, 'warn');
     if (!isCompanyLocked && parseNumericValue(paidAmount) > pricing.finalTotal) {
-      return showAlert('تجاوز المبلغ', 'المدفوع أكبر من الإجمالي المستحق.', 'warn', () =>
+      return showAlert(t.rmAlertExceedPaidTitle, t.rmErrPaidExceedShort, 'warn', () =>
         setPaidAmount('')
       );
     }
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن تعديل بيانات النزيل لغرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoGuestEdit', { room: room.number }));
       const next = await api.saveRoomBooking(buildBookingPayload(''));
       SoundFX.playOperation();
       onStateUpdated(next);
-      showAlert('تم الحفظ', 'تم تحديث بيانات النزيل بنجاح.', 'success');
+      showAlert(t.saved, t.rmSavedGuestMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر الحفظ.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -385,18 +391,18 @@ export const RoomDetailModal: React.FC<Props> = ({
 
   const handleQuickSaveResEdit = async () => {
     if (isMaintenance) {
-      return showAlert('الغرفة تحت الصيانة', 'أنهِ الصيانة أولاً لتعديل الحجز.', 'warn');
+      return showAlert(t.rmErrMaintTitle, t.rmErrMaintResEditMsg, 'warn');
     }
-    if (!resCustomerName.trim()) return showAlert('تنبيه', 'أدخل اسم الزبون.', 'warn');
-    if (!resPhone.trim()) return showAlert('تنبيه', 'أدخل رقم الجوال.', 'warn');
+    if (!resCustomerName.trim()) return showAlert(t.notice, t.rmErrEnterCustomer, 'warn');
+    if (!resPhone.trim()) return showAlert(t.notice, t.rmErrEnterPhone, 'warn');
     if (resDepositNum > resTotal) {
-      return showAlert('تجاوز العربون', 'العربون أكبر من الإجمالي.', 'warn', () =>
+      return showAlert(t.rmAlertExceedDepTitle, t.rmErrDepExceedShort, 'warn', () =>
         setResDeposit('')
       );
     }
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن تعديل بيانات الحجز لغرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoResEdit', { room: room.number }));
       const next = await api.saveAdvanceReservation({
         rowIndex: room.rowIndex,
         fromDate: resFromDate,
@@ -410,9 +416,9 @@ export const RoomDetailModal: React.FC<Props> = ({
       setResHasBookingUI(true);
       SoundFX.playOperation();
       onStateUpdated(next);
-      showAlert('تم الحفظ', 'تم تحديث بيانات الحجز بنجاح.', 'success');
+      showAlert(t.saved, t.rmSavedResMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر الحفظ.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -420,13 +426,9 @@ export const RoomDetailModal: React.FC<Props> = ({
 
   const convertResToStay = () => {
     if (isBlocked) {
-      return showAlert(
-        'تحويل غير متاح حالياً',
-        'الغرفة حالياً تحت الصيانة أو التنظيف؛ قم بإتاحتها أولاً ثم حوّل الحجز.',
-        'warn'
-      );
+      return showAlert(t.rmErrBlockedConvertTitle, t.rmErrBlockedConvertMsg, 'warn');
     }
-    onCaptureUndo(room, `تراجع عن تحويل الحجز إلى تسكين لغرفة ${room.number}`);
+    onCaptureUndo(room, tf('rmUndoConvert', { room: room.number }));
     if (resFromDate) setFromDate(resFromDate);
     if (resToDate) setToDate(resToDate);
     if (resCustomerName) setGuestName(resCustomerName);
@@ -444,32 +446,26 @@ export const RoomDetailModal: React.FC<Props> = ({
     setResPaymentMethod('FIB');
     setResHasBookingUI(false);
     setPendingConvertReservation(true);
-    showAlert(
-      'تم النقل',
-      'تم نقل بيانات الحجز إلى حقول التسكين؛ اضغط «اعتماد التسكين» للتأكيد النهائي.',
-      'success'
-    );
+    showAlert(t.rmMovedTitle, t.rmMovedToStayMsg, 'success');
   };
 
   const startAuthFlow = (type: 'checkin' | 'settle_checkout' | 'reservation') => {
     if (type === 'checkin') {
       if (isBlocked) {
         return showAlert(
-          'الغرفة غير متاحة للتسكين',
-          isMaintenance
-            ? 'الغرفة تحت الصيانة من قبل الإدارة.'
-            : 'يرجى تأكيد إتمام التنظيف أولاً قبل التسكين.',
+          t.rmErrRoomBlockedTitle,
+          isMaintenance ? t.rmErrMaintCheckinMsg : t.rmErrCleanCheckinMsg,
           'warn'
         );
       }
       if (!guestName.trim() || !fromDate || !toDate) {
-        return showAlert('تنبيه', 'أدخل اسم النزيل وتاريخي الدخول والمغادرة.', 'warn');
+        return showAlert(t.notice, t.rmErrGuestDates, 'warn');
       }
       if (nights <= 0) {
-        return showAlert('تنبيه التواريخ', 'تاريخ المغادرة يجب أن يكون بعد تاريخ الدخول.', 'warn');
+        return showAlert(t.rmErrDatesTitle, t.rmErrDatesOrder, 'warn');
       }
       if (!isCompanyLocked && parseNumericValue(paidAmount) > pricing.finalTotal) {
-        return showAlert('تجاوز المبلغ', 'المدفوع أكبر من الإجمالي المستحق.', 'warn', () =>
+        return showAlert(t.rmAlertExceedPaidTitle, t.rmErrPaidExceedShort, 'warn', () =>
           setPaidAmount('')
         );
       }
@@ -479,21 +475,21 @@ export const RoomDetailModal: React.FC<Props> = ({
       }
     } else if (type === 'reservation') {
       if (isMaintenance) {
-        return showAlert('الغرفة تحت الصيانة', 'لا يمكن تثبيت حجز لغرفة تحت الصيانة.', 'warn');
+        return showAlert(t.rmErrMaintTitle, t.rmErrMaintBookMsg, 'warn');
       }
       if (!resCustomerName.trim() || !resFromDate || !resToDate) {
-        return showAlert('تنبيه', 'أدخل اسم الزبون وفترة الحجز.', 'warn');
+        return showAlert(t.notice, t.rmErrResDates, 'warn');
       }
       if (resNights <= 0) {
-        return showAlert('تنبيه التواريخ', 'تاريخ نهاية الحجز يجب أن يكون بعد تاريخ البداية.', 'warn');
+        return showAlert(t.rmErrDatesTitle, t.rmErrResDatesOrder, 'warn');
       }
       if (resDepositNum > resTotal) {
-        return showAlert('تجاوز العربون', 'العربون أكبر من الإجمالي.', 'warn', () =>
+        return showAlert(t.rmAlertExceedDepTitle, t.rmErrDepExceedShort, 'warn', () =>
           setResDeposit('')
         );
       }
       if (hasBookingOverlap(fromDate, toDate, resFromDate, resToDate)) {
-        showAlert('تداخل مواعيد', 'فترة الحجز تتداخل مع الإقامة الحالية.', 'warn');
+        showAlert(t.rmErrOverlapTitle, t.rmErrOverlapMsg, 'warn');
       }
     }
 
@@ -503,7 +499,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
   const handleConfirmActor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authPass.trim() || !authAction) return showAlert('تنبيه', 'أدخل الرمز السري.', 'warn');
+    if (!authPass.trim() || !authAction) return showAlert(t.notice, t.loginEnterPassWarn, 'warn');
     setBusy(true);
     try {
       const res = await api.verifyActor(authUser, authPass);
@@ -513,7 +509,7 @@ export const RoomDetailModal: React.FC<Props> = ({
       setAuthAction(null);
 
       if (action === 'checkin') {
-        onCaptureUndo(room, `تراجع عن تسجيل/تعديل سكن غرفة ${room.number}`);
+        onCaptureUndo(room, tf('rmUndoCheckin', { room: room.number }));
         const next = await api.saveRoomBooking(buildBookingPayload(ticket));
         SoundFX.playOperation();
         onStateUpdated(next);
@@ -526,24 +522,28 @@ export const RoomDetailModal: React.FC<Props> = ({
         setShowAskInvoiceModal(true);
       }
     } catch (err) {
-      showAlert('خطأ تحقق', err instanceof Error ? err.message : 'تحقق من الحساب والرمز.', 'error');
+      showAlert(
+        t.rmAuthErrTitle,
+        err instanceof Error ? trError(err.message) : t.rmAuthErrMsg,
+        'error'
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const reservationNoticeRows: Array<{ label: string; value: string }> = [
-    { label: 'رقم الغرفة', value: room.number },
-    { label: 'اسم الزبون', value: resCustomerName.trim() || '-' },
-    { label: 'رقم الجوال', value: resPhone.trim() || '-' },
-    { label: 'من تاريخ', value: resFromDate || '-' },
-    { label: 'إلى تاريخ', value: resToDate || '-' },
-    { label: 'عدد الليالي', value: String(resNights) },
-    { label: 'سعر الليلة', value: `${resPriceNum.toLocaleString()} دينار` },
-    { label: 'الإجمالي', value: `${resTotal.toLocaleString()} دينار` },
-    { label: 'العربون', value: `${resDepositNum.toLocaleString()} دينار` },
-    { label: 'المتبقي', value: `${resRemaining.toLocaleString()} دينار` },
-    { label: 'طريقة الدفع', value: resPaymentMethod },
+    { label: t.adminColRoomNumber, value: room.number },
+    { label: t.rmCustomerNameLabel, value: resCustomerName.trim() || '-' },
+    { label: t.rmMobileLabel, value: resPhone.trim() || '-' },
+    { label: t.rmFromDateLabel, value: resFromDate || '-' },
+    { label: t.rmToDateLabel, value: resToDate || '-' },
+    { label: t.rmNightsLabel, value: String(resNights) },
+    { label: t.rmNightPriceLabel, value: `${resPriceNum.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.adminTotalShort, value: `${resTotal.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmDepositLabel, value: `${resDepositNum.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmRemainingLabel, value: `${resRemaining.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmPaymentMethodLabel, value: trPayment(resPaymentMethod) },
   ];
 
   const handleFinalizeReservation = async (sendInvoice: boolean) => {
@@ -552,9 +552,9 @@ export const RoomDetailModal: React.FC<Props> = ({
       const now = new Date();
       await captureStructuredReceiptToPngAndShare({
         brand,
-        title: 'إشعار حجز غرفة',
+        title: t.rmResNoticeTitle,
         rows: reservationNoticeRows,
-        footerText: `${now.toLocaleDateString('ar-IQ')} - ${now.toLocaleTimeString('ar-IQ', {
+        footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(dateLocale, {
           hour: '2-digit',
           minute: '2-digit',
         })}`,
@@ -564,7 +564,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     }
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن تثبيت الحجز لغرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoResSave', { room: room.number }));
       const next = await api.saveAdvanceReservation({
         rowIndex: room.rowIndex,
         fromDate: resFromDate,
@@ -580,9 +580,9 @@ export const RoomDetailModal: React.FC<Props> = ({
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert('تم التثبيت', 'تم حفظ الحجز بنجاح.', 'success');
+      showAlert(t.rmResConfirmedTitle, t.rmResConfirmedMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر حفظ الحجز.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -593,45 +593,51 @@ export const RoomDetailModal: React.FC<Props> = ({
     if (shouldPrint) {
       const now = new Date();
       const rows: Array<{ label: string; value: string }> = [
-        { label: 'رقم الغرفة', value: room.number },
-        { label: 'اسم النزيل', value: guestName.trim() || '-' },
-        { label: 'الشركة / الكروب', value: companyName.trim() || '-' },
-        { label: 'رقم الجوال', value: phone.trim() || '-' },
-        { label: 'الدخول', value: fromDate || '-' },
-        { label: 'المغادرة', value: toDate || '-' },
-        { label: 'الليالي', value: String(nights) },
+        { label: t.adminColRoomNumber, value: room.number },
+        { label: t.rmGuestNameLabel, value: guestName.trim() || '-' },
+        { label: t.rmCompanyGroupLabel, value: companyName.trim() || '-' },
+        { label: t.rmMobileLabel, value: phone.trim() || '-' },
+        { label: t.rmArrivalLabel, value: fromDate || '-' },
+        { label: t.rmDepartureLabel, value: toDate || '-' },
+        { label: t.printNightsCol.replace(':', ''), value: String(nights) },
         {
-          label: isCompanyLocked ? 'سعر الليلة للكروب' : 'سعر الليلة',
+          label: isCompanyLocked ? t.rmGroupNightRateLabel : t.rmNightPriceLabel,
           value:
             isCompanyLocked && pricing.nightlyRate <= 0
-              ? 'حساب شركة'
-              : `${pricing.nightlyRate.toLocaleString()} دينار`,
+              ? t.rmCompanyAccountLabel
+              : `${pricing.nightlyRate.toLocaleString()} ${t.currencyDinar}`,
         },
       ];
       if (!isCompanyLocked && pricing.discountAmount > 0) {
         rows.push({
-          label: `الخصم (${pricing.discountPercent}%)`,
-          value: `- ${pricing.discountAmount.toLocaleString()} دينار`,
+          label: `${t.rmDiscountLabel} (${pricing.discountPercent}%)`,
+          value: `- ${pricing.discountAmount.toLocaleString()} ${t.currencyDinar}`,
         });
       }
       rows.push(
         {
-          label: 'الإجمالي الصافي',
+          label: t.rmNetTotalLabel,
           value:
             isCompanyLocked && pricing.finalTotal <= 0
-              ? 'حساب شركة'
-              : `${pricing.finalTotal.toLocaleString()} دينار`,
+              ? t.rmCompanyAccountLabel
+              : `${pricing.finalTotal.toLocaleString()} ${t.currencyDinar}`,
         },
-        { label: 'المتبقي', value: isCompanyLocked ? 'حساب شركة' : '0 دينار' },
-        { label: 'طريقة الدفع', value: isCompanyLocked ? 'كروب / شركة' : paymentMethod }
+        {
+          label: t.rmRemainingLabel,
+          value: isCompanyLocked ? t.rmCompanyAccountLabel : `0 ${t.currencyDinar}`,
+        },
+        {
+          label: t.rmPaymentMethodLabel,
+          value: trPayment(isCompanyLocked ? 'كروب / شركة' : paymentMethod),
+        }
       );
 
       onPrint({
         kind: 'invoice',
         brand,
-        title: 'إشعار تصفية وإخلاء',
+        title: t.rmCheckoutNoticeTitle,
         serial: getNextInvoiceSerialNumber(),
-        printedAt: `${now.toLocaleDateString('ar-IQ')} - ${now.toLocaleTimeString('ar-IQ', {
+        printedAt: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(dateLocale, {
           hour: '2-digit',
           minute: '2-digit',
         })}`,
@@ -641,7 +647,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن إخلاء غرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoCheckout', { room: room.number }));
       const next = await api.settleAndCheckoutRoom({
         rowIndex: room.rowIndex,
         totalAmount: pricing.finalTotal,
@@ -652,13 +658,9 @@ export const RoomDetailModal: React.FC<Props> = ({
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert(
-        'تم الإخلاء',
-        'تمت تصفية الحساب وترحيل السجل إلى الأرشيف وتغيير حالة الغرفة إلى (تحت التنظيف).',
-        'success'
-      );
+      showAlert(t.rmCheckedOutTitle, t.rmCheckedOutMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر إتمام الإخلاء.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -668,14 +670,14 @@ export const RoomDetailModal: React.FC<Props> = ({
     setShowCancelResModal(false);
     setBusy(true);
     try {
-      onCaptureUndo(room, `تراجع عن إلغاء حجز غرفة ${room.number}`);
+      onCaptureUndo(room, tf('rmUndoCancelRes', { room: room.number }));
       const next = await api.cancelAdvanceReservation(room.rowIndex);
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert('تم الإلغاء', 'تم إلغاء الحجز المثبت بنجاح.', 'success');
+      showAlert(t.rmCancelledTitle, t.rmCancelledMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر إلغاء الحجز.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -687,28 +689,30 @@ export const RoomDetailModal: React.FC<Props> = ({
   };
 
   const receiptRows: Array<{ label: string; value: string }> = [
-    { label: 'رقم الغرفة', value: room.number },
-    { label: 'اسم النزيل', value: guestName.trim() || '-' },
-    { label: 'رقم الجوال', value: phone.trim() || '-' },
-    { label: 'من تاريخ', value: fromDate || '-' },
-    { label: 'إلى تاريخ', value: toDate || '-' },
-    { label: 'عدد الليالي', value: String(nights) },
-    { label: 'الإجمالي المستحق', value: `${pricing.finalTotal.toLocaleString()} دينار` },
-    { label: 'المبلغ المدفوع', value: `${pricing.paidAmount.toLocaleString()} دينار` },
-    { label: 'المبلغ المتبقي', value: `${pricing.remainingAmount.toLocaleString()} دينار` },
-    { label: 'طريقة الدفع', value: paymentMethod },
-    { label: 'المستلم', value: currentUser?.name || '-' },
+    { label: t.adminColRoomNumber, value: room.number },
+    { label: t.rmGuestNameLabel, value: guestName.trim() || '-' },
+    { label: t.rmMobileLabel, value: phone.trim() || '-' },
+    { label: t.rmFromDateLabel, value: fromDate || '-' },
+    { label: t.rmToDateLabel, value: toDate || '-' },
+    { label: t.rmNightsLabel, value: String(nights) },
+    { label: t.rmTotalDueShort, value: `${pricing.finalTotal.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmPaidAmountLabel, value: `${pricing.paidAmount.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmRemainingAmountLabel, value: `${pricing.remainingAmount.toLocaleString()} ${t.currencyDinar}` },
+    { label: t.rmPaymentMethodLabel, value: trPayment(paymentMethod) },
+    { label: t.rmRecipientLabel, value: currentUser?.name || '-' },
   ];
 
-  const headerStatusText = isMaintenance
-    ? 'تحت الصيانة'
-    : isCleaning
-      ? 'تحت التنظيف'
-      : isOccupied
-        ? 'مشغولة'
-        : resHasBookingUI
-          ? 'محجوزة'
-          : 'متاحة';
+  const headerStatusText = trStatus(
+    isMaintenance
+      ? 'تحت الصيانة'
+      : isCleaning
+        ? 'تحت التنظيف'
+        : isOccupied
+          ? 'مشغولة'
+          : resHasBookingUI
+            ? 'محجوزة'
+            : 'متاحة'
+  );
 
   return (
     <>
@@ -739,27 +743,24 @@ export const RoomDetailModal: React.FC<Props> = ({
           {/* Header */}
           <div className="btn-grad-primary rounded-none flex items-center justify-between px-5 py-4 text-white">
             <h3 className="font-extrabold text-base">
-              تفاصيل الغرفة {room.number} ({headerStatusText})
+              {tf('rmDetailsHeader', { room: room.number, status: headerStatusText })}
             </h3>
             <button
               type="button"
               onClick={onClose}
               className="min-h-[38px] min-w-[38px] rounded-xl bg-white/15 border border-white/25 flex items-center justify-center cursor-pointer"
-              aria-label="إغلاق"
+              aria-label={t.close}
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
-            {/* Status Banners matching Index.html */}
+            {/* Status Banners */}
             {isMaintenance && (
               <div className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/35 dark:border-rose-700 p-4 flex items-center gap-2.5 text-sm font-bold text-rose-800 dark:text-rose-200">
                 <Wrench className="w-5 h-5 shrink-0" />
-                <span>
-                  هذه الغرفة محددة تحت الصيانة من قبل الإدارة — التسكين معطل حالياً ولا يمكن إلغاء
-                  الصيانة إلا من لوحة الإدارة.
-                </span>
+                <span>{t.rmMaintLongBanner}</span>
               </div>
             )}
 
@@ -767,9 +768,7 @@ export const RoomDetailModal: React.FC<Props> = ({
               <div className="rounded-xl border border-sky-300 bg-sky-50 dark:bg-sky-950/35 dark:border-sky-700 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <div className="font-bold flex items-center gap-2 text-sky-800 dark:text-sky-200">
                   <Sparkles className="w-5 h-5 shrink-0" />
-                  <span>
-                    الغرفة تحت التنظيف بعد الإخلاء — يرجى تأكيد إتمام التنظيف لإتاحتها للتسكين.
-                  </span>
+                  <span>{t.rmCleanLongBanner}</span>
                 </div>
                 <button
                   type="button"
@@ -778,16 +777,16 @@ export const RoomDetailModal: React.FC<Props> = ({
                   className="btn-grad-success px-4 py-2 text-xs min-h-[40px]"
                 >
                   <Check className="w-4 h-4" />
-                  <span>تأكيد إتمام التنظيف (إتاحة الغرفة)</span>
+                  <span>{t.rmConfirmCleanBtn}</span>
                 </button>
               </div>
             )}
 
-            {/* 1. Checkin Box (1:1 order with Index.html) */}
+            {/* 1. Checkin Box */}
             <section className="checkin-box">
               <div className="section-header-bar">
                 <h4 className="font-extrabold text-sm text-[var(--theme-accent-primary)] mb-0">
-                  التسكين والإقامة
+                  {t.rmSectionStayTitle}
                 </h4>
                 <button
                   type="button"
@@ -795,25 +794,25 @@ export const RoomDetailModal: React.FC<Props> = ({
                   onClick={handleQuickSaveGuestEdit}
                   className="px-3.5 py-2 min-h-[38px] rounded-xl border border-[var(--theme-accent-primary)] text-[var(--theme-accent-primary)] text-xs font-bold hover:bg-[var(--app-accent-soft)] cursor-pointer disabled:opacity-45"
                 >
-                  حفظ تعديل النزيل
+                  {t.rmSaveGuestEditBtn}
                 </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
                 <div>
-                  <label className="block text-xs font-bold mb-1">اسم النزيل</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmGuestNameLabel}</label>
                   <input
                     type="text"
                     list="guest-name-dl"
                     disabled={isBlocked}
                     value={guestName}
                     onChange={(e) => handleGuestNameChange(e.target.value)}
-                    placeholder="الاسم الكامل"
+                    placeholder={t.rmGuestNamePh}
                     className="hotel-input w-full px-3.5 py-2.5 disabled:opacity-50"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">رقم الجوال</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmMobileLabel}</label>
                   <input
                     type="tel"
                     list="guest-phone-dl"
@@ -832,26 +831,25 @@ export const RoomDetailModal: React.FC<Props> = ({
                 )}
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">الشركة / الكروب</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmCompanyGroupLabel}</label>
                   <input
                     type="text"
                     list="company-list-dl"
                     disabled={isBlocked}
                     value={companyName}
                     onChange={(e) => handleCompanyChange(e.target.value)}
-                    placeholder="اسم الشركة أو الكروب..."
+                    placeholder={t.rmCompanyPh}
                     className="hotel-input w-full px-3.5 py-2.5 disabled:opacity-50"
                   />
                   {isCompanyLocked && (
                     <div className="text-xs font-bold text-sky-600 dark:text-sky-400 mt-1">
-                      حساب كروب: يتم تثبيت سعر الشخص الواحد فقط (بدون دفعة من النزيل أو خصم)،
-                      والحساب الكلي مع المتعهد عبر تقرير الكروب.
+                      {t.rmCompanyHint}
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">من</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmFromLabel}</label>
                   <input
                     type="date"
                     disabled={isBlocked}
@@ -861,7 +859,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">إلى</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmToLabel}</label>
                   <input
                     type="date"
                     disabled={isBlocked}
@@ -872,7 +870,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">عدد الليالي</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmNightsLabel}</label>
                   <input
                     type="text"
                     readOnly
@@ -881,7 +879,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">عدد النزلاء</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmGuestsCountLabel}</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -895,7 +893,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 {isCompanyLocked && (
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold mb-1 text-[var(--theme-accent-primary)]">
-                      سعر الليلة للشخص الواحد (كروب)
+                      {t.rmGroupPersonPriceLabel}
                     </label>
                     <input
                       type="text"
@@ -911,7 +909,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold mb-1">
-                    {isCompanyLocked ? 'سعر الغرفة / الليلة (محسوب تلقائياً)' : 'سعر الليلة'}
+                    {isCompanyLocked ? t.rmRoomNightCalcLabel : t.rmNightPriceLabel}
                   </label>
                   <input
                     type="text"
@@ -927,7 +925,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
                 {!isCompanyLocked && (
                   <div>
-                    <label className="block text-xs font-bold mb-1">الخصم</label>
+                    <label className="block text-xs font-bold mb-1">{t.rmDiscountLabel}</label>
                     <div className="flex gap-1.5">
                       <input
                         type="text"
@@ -945,10 +943,10 @@ export const RoomDetailModal: React.FC<Props> = ({
                           setDiscountType(e.target.value === 'amount' ? 'amount' : 'percent')
                         }
                         className="hotel-select px-2.5 py-2.5 text-xs font-bold max-w-[118px] shrink-0"
-                        aria-label="نوع الخصم"
+                        aria-label={t.rmDiscTypeAria}
                       >
-                        <option value="percent">% نسبة</option>
-                        <option value="amount">مبلغ</option>
+                        <option value="percent">{t.rmDiscTypePercent}</option>
+                        <option value="amount">{t.rmDiscTypeAmount}</option>
                       </select>
                     </div>
                   </div>
@@ -956,7 +954,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold mb-1 text-emerald-600 dark:text-emerald-400">
-                    المدفوع
+                    {t.rmPaidLabel}
                   </label>
                   <input
                     type="text"
@@ -971,7 +969,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
                 <div>
                   <label className="block text-xs font-bold mb-1 text-rose-600 dark:text-rose-400">
-                    المتبقي
+                    {t.rmRemainingLabel}
                   </label>
                   <input
                     type="text"
@@ -982,7 +980,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">طريقة الدفع</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmPaymentMethodLabel}</label>
                   <select
                     disabled={isCompanyLocked || isBlocked}
                     value={paymentMethod}
@@ -991,7 +989,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                   >
                     {PAY_OPTIONS.map((p) => (
                       <option key={p} value={p}>
-                        {p}
+                        {trPayment(p)}
                       </option>
                     ))}
                   </select>
@@ -1000,33 +998,39 @@ export const RoomDetailModal: React.FC<Props> = ({
                 <div className="md:col-span-2 hotel-subtle-box p-3">
                   <div className="flex justify-between items-center flex-wrap gap-2">
                     <span className="text-xs font-bold text-[var(--theme-text-muted)]">
-                      الإجمالي المستحق:
+                      {t.rmTotalDueLabel}
                     </span>
                     {!isCompanyLocked && pricing.discountAmount > 0 && (
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-300 text-slate-900 tabular-nums">
-                        خصم {pricing.discountPercent}% (-{pricing.discountAmount.toLocaleString()} د.ع)
+                        {tf('rmDiscountBadge', {
+                          pct: pricing.discountPercent,
+                          amt: pricing.discountAmount.toLocaleString(),
+                        })}
                       </span>
                     )}
                   </div>
                   <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                    {pricing.finalTotal.toLocaleString()} دينار
+                    {pricing.finalTotal.toLocaleString()} {t.currencyDinar}
                   </div>
                   {isCompanyLocked && pricing.personPrice > 0 && (
                     <div className="text-xs text-[var(--theme-text-muted)] font-semibold mt-1 tabular-nums">
-                      {pricing.guestsCount} نزلاء × {pricing.personPrice.toLocaleString()} د.ع ×{' '}
-                      {pricing.nights} ليالٍ
+                      {tf('rmGroupCalcLine', {
+                        guests: pricing.guestsCount,
+                        rate: pricing.personPrice.toLocaleString(),
+                        nights: pricing.nights,
+                      })}
                     </div>
                   )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">ملاحظات</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmNotesLabel}</label>
                   <textarea
                     rows={2}
                     disabled={isBlocked}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="ملاحظات الإقامة أو التمديد..."
+                    placeholder={t.rmNotesPh}
                     className="hotel-input w-full px-3.5 py-2 disabled:opacity-50"
                   />
                 </div>
@@ -1041,7 +1045,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                       onClick={() => startAuthFlow('settle_checkout')}
                       className="btn-grad-success px-4 py-2.5 text-xs min-h-[42px]"
                     >
-                      إخلاء و تصفية حساب
+                      {t.rmCheckoutSettleBtn}
                     </button>
                   )}
                   {!isBlocked && !isCompanyLocked && (pricing.paidAmount > 0 || isOccupied) && (
@@ -1052,7 +1056,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                       className="px-3.5 py-2.5 min-h-[42px] rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Receipt className="w-4 h-4" />
-                      <span>سند قبض</span>
+                      <span>{t.rmPaymentReceiptBtn}</span>
                     </button>
                   )}
                 </div>
@@ -1064,22 +1068,22 @@ export const RoomDetailModal: React.FC<Props> = ({
                     className="btn-grad-primary px-5 py-2.5 text-xs min-h-[42px]"
                   >
                     <Check className="w-4 h-4" />
-                    <span>{isOccupied ? 'اعتماد التمديد' : 'اعتماد التسكين'}</span>
+                    <span>{isOccupied ? t.rmApproveExtendBtn : t.rmApproveCheckinBtn}</span>
                   </button>
                 </div>
               </div>
             </section>
 
-            {/* 2. Reservation Box (1:1 Index.html) */}
+            {/* 2. Reservation Box */}
             <section className="reservation-box">
               <div className="section-header-bar">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="font-extrabold text-sm text-[var(--theme-text-main)] mb-0 inline-flex items-center gap-1.5">
                     <Bookmark className="w-4 h-4 text-amber-600" />
-                    <span>الحجز المسبق</span>
+                    <span>{t.rmAdvanceResTitle}</span>
                   </h4>
                   <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-400 text-slate-950">
-                    حجز
+                    {t.rmResBadge}
                   </span>
                 </div>
                 <div className="flex gap-2 flex-wrap">
@@ -1091,7 +1095,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                       className="btn-grad-success px-3 py-1.5 text-xs min-h-[36px]"
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5" />
-                      <span>تحويل إلى تسكين</span>
+                      <span>{t.rmConvertToStayBtn}</span>
                     </button>
                   )}
                   <button
@@ -1100,14 +1104,14 @@ export const RoomDetailModal: React.FC<Props> = ({
                     onClick={handleQuickSaveResEdit}
                     className="px-3 py-1.5 min-h-[36px] rounded-xl border border-slate-700 dark:border-slate-300 text-[var(--theme-text-main)] text-xs font-bold cursor-pointer disabled:opacity-45"
                   >
-                    حفظ تعديل الحجز
+                    {t.rmSaveResEditBtn}
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">من تاريخ</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmFromDateLabel}</label>
                   <input
                     type="date"
                     disabled={isMaintenance}
@@ -1117,7 +1121,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">إلى تاريخ</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmToDateLabel}</label>
                   <input
                     type="date"
                     disabled={isMaintenance}
@@ -1127,19 +1131,19 @@ export const RoomDetailModal: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">اسم الزبون</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmCustomerNameLabel}</label>
                   <input
                     type="text"
                     list="guest-name-dl"
                     disabled={isMaintenance}
                     value={resCustomerName}
                     onChange={(e) => handleResNameChange(e.target.value)}
-                    placeholder="اسم الزبون"
+                    placeholder={t.rmCustomerNameLabel}
                     className="hotel-input w-full px-3.5 py-2.5 disabled:opacity-50"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">رقم الجوال</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmMobileLabel}</label>
                   <input
                     type="tel"
                     list="guest-phone-dl"
@@ -1160,7 +1164,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-sm mt-3.5">
                 <div>
-                  <label className="block text-xs font-bold mb-1">سعر الليلة</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmNightPriceLabel}</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1173,7 +1177,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-bold mb-1 text-emerald-700 dark:text-emerald-400">
-                    العربون
+                    {t.rmDepositLabel}
                   </label>
                   <input
                     type="text"
@@ -1186,35 +1190,31 @@ export const RoomDetailModal: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">طريقة الدفع</label>
+                  <label className="block text-xs font-bold mb-1">{t.rmPaymentMethodLabel}</label>
                   <select
                     disabled={isMaintenance}
                     value={resPaymentMethod}
                     onChange={(e) => setResPaymentMethod(e.target.value as PaymentMethod)}
                     className="hotel-select w-full px-3.5 py-2.5 border-amber-500 disabled:opacity-50"
                   >
-                    {['FIB', 'Zaincash', 'Fastpay', 'Qcard', 'نقدي'].map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
+                    {(['FIB', 'Zaincash', 'Fastpay', 'Qcard', 'نقدي'] as PaymentMethod[]).map(
+                      (p) => (
+                        <option key={p} value={p}>
+                          {trPayment(p)}
+                        </option>
+                      )
+                    )}
                   </select>
                 </div>
               </div>
 
               <div className="mt-3.5 hotel-subtle-box p-2.5 text-center text-xs tabular-nums">
-                الليالي: <strong>{resNights}</strong> | الإجمالي:{' '}
-                <strong className="text-[var(--theme-accent-primary)]">
-                  {resTotal.toLocaleString()} دينار
-                </strong>{' '}
-                | العربون:{' '}
-                <strong className="text-emerald-600 dark:text-emerald-400">
-                  {resDepositNum.toLocaleString()} دينار
-                </strong>{' '}
-                | المتبقي:{' '}
-                <strong className="text-rose-600 dark:text-rose-400">
-                  {resRemaining.toLocaleString()} دينار
-                </strong>
+                {tf('rmResSummaryLine', {
+                  nights: resNights,
+                  total: `${resTotal.toLocaleString()} ${t.currencyDinar}`,
+                  deposit: `${resDepositNum.toLocaleString()} ${t.currencyDinar}`,
+                  remaining: `${resRemaining.toLocaleString()} ${t.currencyDinar}`,
+                })}
               </div>
 
               <div className="action-bar">
@@ -1225,7 +1225,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                     onClick={() => startAuthFlow('reservation')}
                     className="btn-grad-warning px-4 py-2.5 text-xs min-h-[42px]"
                   >
-                    تثبيت الحجز
+                    {t.rmConfirmResBtn}
                   </button>
                   {resHasBookingUI && (
                     <>
@@ -1235,10 +1235,10 @@ export const RoomDetailModal: React.FC<Props> = ({
                           const now = new Date();
                           captureStructuredReceiptToPngAndShare({
                             brand,
-                            title: 'إشعار حجز غرفة',
+                            title: t.rmResNoticeTitle,
                             rows: reservationNoticeRows,
-                            footerText: `${now.toLocaleDateString('ar-IQ')} - ${now.toLocaleTimeString(
-                              'ar-IQ',
+                            footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
+                              dateLocale,
                               { hour: '2-digit', minute: '2-digit' }
                             )}`,
                             fileName: `invoice-room-${room.number}.png`,
@@ -1248,7 +1248,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                         className="btn-grad-success px-3.5 py-2.5 text-xs min-h-[42px]"
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>إرسال الفاتورة</span>
+                        <span>{t.rmSendInvoiceBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -1256,7 +1256,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                         className="btn-grad-danger px-3.5 py-2.5 text-xs min-h-[42px]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>إلغاء الحجز</span>
+                        <span>{t.rmCancelResBtn}</span>
                       </button>
                     </>
                   )}
@@ -1267,7 +1267,7 @@ export const RoomDetailModal: React.FC<Props> = ({
 
           <div className="px-5 py-3 border-t border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex justify-end">
             <button type="button" onClick={onClose} className="btn-grad-secondary px-5 py-2 text-xs">
-              إغلاق
+              {t.close}
             </button>
           </div>
         </div>
@@ -1286,22 +1286,23 @@ export const RoomDetailModal: React.FC<Props> = ({
             <div className="btn-grad-success rounded-none flex items-center justify-between px-5 py-3.5 text-white">
               <div className="flex items-center gap-2 font-extrabold text-sm">
                 <Receipt className="w-4 h-4" />
-                <span>سند قبض دفعة إقامة</span>
+                <span>{t.rmReceiptModalTitle}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(false)}
                 className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+                aria-label={t.close}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-4 overflow-y-auto">
-              <div dir="rtl" className="invoice-capture-card">
+              <div dir={dir} className="invoice-capture-card">
                 <UnifiedPrintHeader
                   brand={brand}
-                  title="سند قبض دفعة إقامة"
+                  title={t.rmReceiptModalTitle}
                   serial={receiptSerial}
                   compact
                   logoOnly
@@ -1310,15 +1311,15 @@ export const RoomDetailModal: React.FC<Props> = ({
                   {receiptRows.map((row) => (
                     <div key={row.label} className="flex justify-between items-baseline py-1.5 gap-3">
                       <span className="font-bold text-slate-600 shrink-0">{row.label}</span>
-                      <span className="font-extrabold text-slate-900 text-left break-words min-w-0 tabular-nums">
+                      <span className="font-extrabold text-slate-900 text-end break-words min-w-0 tabular-nums">
                         {row.value}
                       </span>
                     </div>
                   ))}
                 </div>
                 <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500">
-                  {new Date().toLocaleDateString('ar-IQ')} -{' '}
-                  {new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date().toLocaleDateString(dateLocale)} -{' '}
+                  {new Date().toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
                 </div>
               </div>
             </div>
@@ -1329,7 +1330,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 onClick={() => setShowReceiptModal(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                إغلاق
+                {t.close}
               </button>
               <button
                 type="button"
@@ -1337,11 +1338,11 @@ export const RoomDetailModal: React.FC<Props> = ({
                   const now = new Date();
                   captureStructuredReceiptToPngAndShare({
                     brand,
-                    title: 'سند قبض دفعة إقامة',
+                    title: t.rmReceiptModalTitle,
                     serial: receiptSerial,
                     rows: receiptRows,
-                    footerText: `${now.toLocaleDateString('ar-IQ')} - ${now.toLocaleTimeString(
-                      'ar-IQ',
+                    footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
+                      dateLocale,
                       { hour: '2-digit', minute: '2-digit' }
                     )}`,
                     fileName: `receipt-room-${room.number}.png`,
@@ -1351,7 +1352,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 className="btn-grad-success min-h-[42px] text-xs"
               >
                 <Send className="w-4 h-4" />
-                <span>إرسال واتساب</span>
+                <span>{t.rmSendWhatsappBtn}</span>
               </button>
               <button
                 type="button"
@@ -1361,10 +1362,10 @@ export const RoomDetailModal: React.FC<Props> = ({
                   onPrint({
                     kind: 'payment_receipt',
                     brand,
-                    title: 'سند قبض دفعة إقامة',
+                    title: t.rmReceiptModalTitle,
                     serial: receiptSerial,
-                    printedAt: `${now.toLocaleDateString('ar-IQ')} - ${now.toLocaleTimeString(
-                      'ar-IQ',
+                    printedAt: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
+                      dateLocale,
                       { hour: '2-digit', minute: '2-digit' }
                     )}`,
                     rows: receiptRows,
@@ -1373,7 +1374,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 className="btn-grad-primary min-h-[42px] text-xs"
               >
                 <Printer className="w-4 h-4" />
-                <span>طباعة السند</span>
+                <span>{t.rmPrintReceiptBtn}</span>
               </button>
             </div>
           </div>
@@ -1385,9 +1386,9 @@ export const RoomDetailModal: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
             <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
-            <h4 className="font-extrabold text-base">تعارض فترة الإقامة</h4>
+            <h4 className="font-extrabold text-base">{t.rmConflictHeading}</h4>
             <p className="text-xs text-[var(--theme-text-muted)]">
-              فترة السكن تتداخل مع حجز مسجل على الغرفة. هل ترغب بتجاوز التنبيه والمتابعة؟
+              {t.rmConflictBody}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -1399,14 +1400,14 @@ export const RoomDetailModal: React.FC<Props> = ({
                 }}
                 className="btn-grad-warning min-h-[42px] text-xs"
               >
-                تجاوز ومتابعة
+                {t.rmConflictSkipBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setShowDateConflictModal(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                إلغاء
+                {t.cancel}
               </button>
             </div>
           </div>
@@ -1423,28 +1424,29 @@ export const RoomDetailModal: React.FC<Props> = ({
             <div className="flex items-center justify-between px-5 py-4 bg-[#0f172a] text-white">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <ShieldCheck className="w-4 h-4 text-sky-400" />
-                <span>تأكيد الهوية</span>
+                <span>{t.rmVerifyHeading}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setAuthAction(null)}
                 className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+                aria-label={t.close}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 space-y-4">
               <p className="text-xs text-[var(--theme-text-muted)] mb-0">
-                اختر الحساب وأدخل الرمز السري للاعتماد.
+                {t.rmVerifyDesc}
               </p>
               <div>
-                <label className="block text-xs font-bold mb-1">الحساب</label>
+                <label className="block text-xs font-bold mb-1">{t.rmAccountLabel}</label>
                 <select
                   value={authUser}
                   onChange={(e) => setAuthUser(e.target.value)}
                   className="hotel-select w-full px-3.5 py-2.5 text-sm"
                 >
-                  <option value="__ADMIN__">Admin</option>
+                  <option value="__ADMIN__">{t.loginAdminLabel}</option>
                   {employees.map((emp) => (
                     <option key={emp.name} value={emp.name}>
                       {emp.name}
@@ -1453,7 +1455,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">الرمز السري</label>
+                <label className="block text-xs font-bold mb-1">{t.loginPasswordLabel}</label>
                 <input
                   type="password"
                   autoFocus
@@ -1469,10 +1471,10 @@ export const RoomDetailModal: React.FC<Props> = ({
                   onClick={() => setAuthAction(null)}
                   className="btn-grad-secondary min-h-[42px] text-xs"
                 >
-                  إلغاء
+                  {t.cancel}
                 </button>
                 <button type="submit" disabled={busy} className="btn-grad-primary min-h-[42px] text-xs">
-                  اعتماد
+                  {t.rmApproveBtn}
                 </button>
               </div>
             </div>
@@ -1485,9 +1487,9 @@ export const RoomDetailModal: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
           <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
             <Send className="w-9 h-9 text-emerald-600 mx-auto" />
-            <h4 className="font-extrabold text-base">إرسال إشعار الحجز</h4>
+            <h4 className="font-extrabold text-base">{t.rmAskResInvoiceTitle}</h4>
             <p className="text-xs text-[var(--theme-text-muted)]">
-              إرسال صورة الفاتورة عبر واتساب؟ سيتم توليد صورة الفاتورة وتثبيت الحجز في السجل.
+              {t.rmAskResInvoiceDesc}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -1495,14 +1497,14 @@ export const RoomDetailModal: React.FC<Props> = ({
                 onClick={() => handleFinalizeReservation(true)}
                 className="btn-grad-success min-h-[42px] text-xs"
               >
-                إرسال وتثبيت
+                {t.rmSendAndSaveBtn}
               </button>
               <button
                 type="button"
                 onClick={() => handleFinalizeReservation(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                تثبيت فقط
+                {t.rmSaveOnlyBtn}
               </button>
             </div>
           </div>
@@ -1514,9 +1516,9 @@ export const RoomDetailModal: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
           <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
             <Printer className="w-9 h-9 text-blue-600 mx-auto" />
-            <h4 className="font-extrabold text-base">تصفية الحساب والإخلاء</h4>
+            <h4 className="font-extrabold text-base">{t.rmCheckoutChoiceTitle}</h4>
             <p className="text-xs text-[var(--theme-text-muted)]">
-              طباعة فاتورة التصفية؟ سيتم ترحيل السجل إلى الأرشيف وتحويل الغرفة إلى (تحت التنظيف).
+              {t.rmCheckoutChoiceDesc}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -1524,14 +1526,14 @@ export const RoomDetailModal: React.FC<Props> = ({
                 onClick={() => handleFinalizeCheckout(true)}
                 className="btn-grad-primary min-h-[42px] text-xs"
               >
-                طباعة وإتمام
+                {t.rmPrintAndFinishBtn}
               </button>
               <button
                 type="button"
                 onClick={() => handleFinalizeCheckout(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                إتمام بدون طباعة
+                {t.rmFinishNoPrintBtn}
               </button>
             </div>
           </div>
@@ -1543,9 +1545,9 @@ export const RoomDetailModal: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
           <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
             <Trash2 className="w-9 h-9 text-rose-600 mx-auto" />
-            <h4 className="font-extrabold text-base">إلغاء الحجز المثبت</h4>
+            <h4 className="font-extrabold text-base">{t.rmCancelResHeading}</h4>
             <p className="text-xs text-[var(--theme-text-muted)]">
-              تأكيد إلغاء الحجز المثبت للغرفة؟ سيتم إزالة بيانات الحجز من الغرفة.
+              {t.rmCancelResBody}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -1553,14 +1555,14 @@ export const RoomDetailModal: React.FC<Props> = ({
                 onClick={handleCancelReservation}
                 className="btn-grad-danger min-h-[42px] text-xs"
               >
-                تأكيد الإلغاء
+                {t.rmConfirmCancelBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCancelResModal(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                تراجع
+                {t.undo}
               </button>
             </div>
           </div>

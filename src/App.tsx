@@ -39,11 +39,13 @@ import { RoomDetailModal } from './components/RoomDetailModal';
 import {
   AlertModal,
   type AlertState,
+  LanguageSwitcherButton,
   OfflineIndicator,
   SystemFooter,
   ThemeSwitcherButton,
 } from './components/ShellComponents';
 import { api, authHelpers, clearAuthToken, setAuthToken, setOnSessionExpired } from './lib/api';
+import { getSavedLanguage, TRANSLATIONS, useI18n } from './lib/i18n';
 import {
   computeStoredRoomPricing,
   extractFriendlyErrorMessage,
@@ -79,6 +81,7 @@ const THEME_STORAGE_KEY = 'rtm_hotel_theme';
 const ROOM_TYPES_LIST = ['مفردة', 'مزدوجة', 'ثلاثية', 'رباعية', 'غرفة وصالة', 'غرفتين وصالة', 'VIP'];
 
 export default function App() {
+  const { t, tf, trStatus, trType, trError, isRtl } = useI18n();
   const [view, setView] = useState<AppView>('loading');
   const [publicState, setPublicState] = useState<PublicStateResponse | null>(null);
   const [appState, setAppState] = useState<AppStateResponse | null>(null);
@@ -208,8 +211,9 @@ export default function App() {
       });
       setPublicState(pub);
       if (pub.isExpired) {
+        const curT = TRANSLATIONS[getSavedLanguage()];
         setExpiredMessage(
-          pub.message || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.'
+          pub.message ? trError(pub.message) : curT.expiredDefaultMsg
         );
         setView('expired');
       } else if (pub.needsAuth) {
@@ -222,10 +226,11 @@ export default function App() {
     } catch {
       setView('welcome');
     }
-  }, []);
+  }, [trError]);
 
   useEffect(() => {
     setOnSessionExpired(() => {
+      const curT = TRANSLATIONS[getSavedLanguage()];
       setCurrentUser(null);
       setAppState(null);
       setSelectedRoom(null);
@@ -236,7 +241,7 @@ export default function App() {
       setShowGroupReport(false);
       setShowArchivedGroups(false);
       loadBootstrap();
-      showAlert('انتهت الجلسة', 'انتهت مدة صلاحية الجلسة، يرجى تسجيل الدخول من جديد.', 'warn');
+      showAlert(curT.sessionExpiredTitle, curT.sessionExpiredMsg, 'warn');
     });
     loadBootstrap();
   }, [loadBootstrap, showAlert]);
@@ -333,7 +338,7 @@ export default function App() {
   const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!setupHotelName.trim() || !setupAdminPass.trim()) {
-      return showAlert('تنبيه', 'يرجى إكمال اسم الفندق ورمز المدير.', 'warn');
+      return showAlert(t.notice, t.setupMissingWarn, 'warn');
     }
     setBusy(true);
     try {
@@ -370,13 +375,9 @@ export default function App() {
       await refreshGoogleAuth();
       SoundFX.playOperation();
       setView('admin');
-      showAlert(
-        'مرحباً بكم',
-        'تم تفعيل النظام وحفظ إعدادات الفندق في السحابة مع إنشاء رابط وباركود خاص بالفندق، وصلاحية مبدئية لمدة 15 يوماً.',
-        'success'
-      );
+      showAlert(t.setupSuccessTitle, t.setupSuccessMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', extractFriendlyErrorMessage(err, 'تعذر تفعيل النظام.'), 'error');
+      showAlert(t.error, extractFriendlyErrorMessage(err, t.setupFailFallback), 'error');
     } finally {
       setBusy(false);
     }
@@ -398,8 +399,8 @@ export default function App() {
       SoundFX.playOperation();
     } catch (err) {
       showAlert(
-        'تعذر تسجيل الدخول بـ Google',
-        extractFriendlyErrorMessage(err, 'لم تكتمل عملية تسجيل الدخول بحساب Google.'),
+        t.googleSignInErrorTitle,
+        extractFriendlyErrorMessage(err, t.googleSignInErrorMsg),
         'warn'
       );
     } finally {
@@ -409,12 +410,12 @@ export default function App() {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginPass.trim()) return showAlert('تنبيه', 'أدخل الرمز السري.', 'warn');
+    if (!loginPass.trim()) return showAlert(t.notice, t.loginEnterPassWarn, 'warn');
     setBusy(true);
     try {
       const res = await api.login(loginUser, loginPass);
       if (res.expired) {
-        setExpiredMessage(res.message || 'انتهت صلاحية الترخيص.');
+        setExpiredMessage(res.message ? trError(res.message) : t.expiredDefaultMsg);
         setView('expired');
         return;
       }
@@ -424,7 +425,7 @@ export default function App() {
         setLoginPass('');
         const state = await api.getState();
         if (state.isExpired) {
-          setExpiredMessage(state.message || 'انتهت صلاحية الترخيص.');
+          setExpiredMessage(state.message ? trError(state.message) : t.expiredDefaultMsg);
           setView('expired');
           return;
         }
@@ -434,8 +435,8 @@ export default function App() {
       }
     } catch (err) {
       showAlert(
-        'خطأ تسجيل الدخول',
-        extractFriendlyErrorMessage(err, 'تحقق من الرمز السري.'),
+        t.loginErrorTitle,
+        extractFriendlyErrorMessage(err, t.loginErrorFallback),
         'error'
       );
     } finally {
@@ -464,9 +465,9 @@ export default function App() {
       SoundFX.playOperation();
       handleStateUpdated(next);
       setUndoItem(null);
-      showAlert('تم التراجع', 'تم استرجاع الحالة السابقة للغرف بنجاح.', 'success');
+      showAlert(t.dashUndoDoneTitle, t.dashUndoDoneMsg, 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر التراجع.', 'error');
+      showAlert(t.error, extractFriendlyErrorMessage(err, t.dashUndoFailMsg), 'error');
     } finally {
       setBusy(false);
     }
@@ -474,7 +475,7 @@ export default function App() {
 
   const brand: HotelBrandInfo = useMemo(
     () => ({
-      hotelName: appState?.hotelName || publicState?.hotelName || 'نظام إدارة الفنادق',
+      hotelName: appState?.hotelName || publicState?.hotelName || t.defaultHotelName,
       hotelPhone: appState?.hotelPhone || publicState?.hotelPhone || '',
       hotelPhone1: appState?.hotelPhone1 || publicState?.hotelPhone1,
       hotelPhone2: appState?.hotelPhone2 || publicState?.hotelPhone2,
@@ -489,7 +490,7 @@ export default function App() {
       hotelLocationQr: appState?.hotelLocationQr || publicState?.hotelLocationQr,
       appWebUrl: appState?.appWebUrl || publicState?.appWebUrl,
     }),
-    [appState, publicState]
+    [appState, publicState, t.defaultHotelName]
   );
 
   // Filtered rooms on Dashboard (1:1 Index.html filter logic including "Available only" for roomTypeFilter)
@@ -566,7 +567,7 @@ export default function App() {
     });
   }, [rooms, searchQuery, statusFilter, companyFilter, roomTypeFilter, todayIso]);
 
-  const activeHotelName = appState?.hotelName || publicState?.hotelName || 'نظام إدارة الفنادق';
+  const activeHotelName = appState?.hotelName || publicState?.hotelName || t.defaultHotelName;
   const showDevCorner = view === 'login' || view === 'expired' || view === 'admin';
   const showMobileBottomNav = Boolean(currentUser && (view === 'dashboard' || view === 'admin'));
 
@@ -581,7 +582,7 @@ export default function App() {
             className="dev-btn-corner"
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>بوابة المطور</span>
+            <span>{t.devCornerBtn}</span>
           </button>
         )}
 
@@ -592,21 +593,22 @@ export default function App() {
               <h2 className="mb-0 text-xl sm:text-2xl font-extrabold">{activeHotelName}</h2>
               {currentUser && (
                 <small className="text-sky-200 font-semibold text-xs">
-                  {currentUser.role === 'ADMIN' ? 'Admin' : currentUser.name}
+                  {currentUser.role === 'ADMIN' ? t.loginAdminLabel : currentUser.name}
                 </small>
               )}
             </div>
 
             <div className="flex items-center flex-wrap gap-2">
+              <LanguageSwitcherButton />
               {currentUser && (
                 <button
                   type="button"
                   onClick={handleLogout}
                   className="btn-grad-danger px-3 py-1.5 text-xs min-h-[38px]"
-                  aria-label="خروج"
+                  aria-label={t.logoutBtn}
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>خروج</span>
+                  <span>{t.logoutBtn}</span>
                 </button>
               )}
             </div>
@@ -618,9 +620,7 @@ export default function App() {
           {view === 'loading' && (
             <div className="max-w-md mx-auto mt-16 p-8 text-center">
               <div className="w-10 h-10 border-4 border-[var(--theme-accent-primary)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-sm font-bold text-[var(--theme-text-muted)]">
-                جاري مزامنة بيانات الفندق...
-              </p>
+              <p className="text-sm font-bold text-[var(--theme-text-muted)]">{t.syncingData}</p>
             </div>
           )}
 
@@ -630,14 +630,14 @@ export default function App() {
               <div className="card-custom p-6 sm:p-8 text-center space-y-4">
                 <img
                   src={PROGRAM_ICON_URL}
-                  alt="rTm لإدارة الفنادق"
+                  alt={t.defaultBrandTitle}
                   className="w-16 h-16 rounded-2xl mx-auto object-cover shadow-md border border-[var(--theme-border-soft)]"
                 />
                 <h4 className="font-extrabold text-xl text-[var(--theme-accent-primary)] mb-0">
-                  مرحباً بكم في rTm لإدارة الفنادق
+                  {t.welcomeTitle}
                 </h4>
                 <p className="text-xs text-[var(--theme-text-muted)] leading-relaxed">
-                  سجّل الدخول بحساب Google الخاص بك لإنشاء نظام إدارة فندق جديد أو فتح الفندق المرتبط بحسابك مباشرةً.
+                  {t.welcomeDesc}
                 </p>
                 <button
                   type="button"
@@ -645,7 +645,7 @@ export default function App() {
                   onClick={() => handleGoogleConnect(false)}
                   className="btn-grad-primary w-full py-3 text-sm font-extrabold min-h-[46px]"
                 >
-                  تسجيل الدخول بحساب Google
+                  {t.welcomeGoogleBtn}
                 </button>
               </div>
             </div>
@@ -656,18 +656,18 @@ export default function App() {
             <div className="max-w-xl mx-auto px-4 pt-4">
               <form onSubmit={handleSetupSubmit} className="card-custom p-6 space-y-3 text-sm">
                 <h4 className="text-center font-extrabold text-xl text-[var(--theme-accent-primary)] mb-1">
-                  إعداد الفندق
+                  {t.setupHeader}
                 </h4>
                 <p className="text-[var(--theme-text-muted)] text-center text-xs mb-2">
-                  بيانات الفندق الأساسية
+                  {t.setupSubheader}
                 </p>
 
                 <div className="hotel-subtle-box p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="text-xs">
-                      <div className="font-bold">حساب Google المالك:</div>
+                      <div className="font-bold">{t.setupOwnerGoogle}</div>
                       <div className="text-[var(--theme-text-muted)] font-mono-nums" dir="ltr">
-                        {googleAuth.signedIn ? googleAuth.email : 'غير مربوط بعد'}
+                        {googleAuth.signedIn ? googleAuth.email : t.setupNotLinked}
                       </div>
                     </div>
                     <button
@@ -676,38 +676,38 @@ export default function App() {
                       onClick={() => handleGoogleConnect(googleAuth.signedIn)}
                       className="btn-grad-secondary px-3 py-1.5 text-xs font-bold"
                     >
-                      {googleAuth.signedIn ? 'تغيير الحساب' : 'ربط حساب Google'}
+                      {googleAuth.signedIn ? t.setupChangeAccount : t.setupLinkGoogle}
                     </button>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold mb-1">
-                    اسم الفندق <span className="text-rose-600">*</span>
+                    {t.setupHotelName} <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
                     value={setupHotelName}
                     onChange={(e) => setSetupHotelName(e.target.value)}
-                    placeholder="مثال: فندق الواحة"
+                    placeholder={t.setupHotelNamePh}
                     className="hotel-input w-full px-3.5 py-2.5"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">عنوان الفندق</label>
+                  <label className="block text-xs font-bold mb-1">{t.setupAddress}</label>
                   <input
                     type="text"
                     value={setupHotelAddress}
                     onChange={(e) => setSetupHotelAddress(e.target.value)}
-                    placeholder="المدينة - الشارع"
+                    placeholder={t.setupAddressPh}
                     className="hotel-input w-full px-3.5 py-2.5"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-xs font-bold mb-1">هاتف 1</label>
+                    <label className="block text-xs font-bold mb-1">{t.setupPhone1}</label>
                     <input
                       type="tel"
                       dir="ltr"
@@ -718,7 +718,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">هاتف 2</label>
+                    <label className="block text-xs font-bold mb-1">{t.setupPhone2}</label>
                     <input
                       type="tel"
                       dir="ltr"
@@ -729,7 +729,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">هاتف 3</label>
+                    <label className="block text-xs font-bold mb-1">{t.setupPhone3}</label>
                     <input
                       type="tel"
                       dir="ltr"
@@ -742,9 +742,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">
-                    الواتساب المعتمد (للاستخدام الداخلي فقط)
-                  </label>
+                  <label className="block text-xs font-bold mb-1">{t.setupWhatsappInternal}</label>
                   <input
                     type="tel"
                     dir="ltr"
@@ -756,7 +754,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">البريد الإلكتروني</label>
+                  <label className="block text-xs font-bold mb-1">{t.setupEmail}</label>
                   <input
                     type="email"
                     dir="ltr"
@@ -769,7 +767,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold mb-1">
-                    رمز المدير <span className="text-rose-600">*</span>
+                    {t.setupAdminPass} <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="password"
@@ -785,7 +783,7 @@ export default function App() {
                   disabled={busy}
                   className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
                 >
-                  حفظ والبدء
+                  {t.setupSaveAndStart}
                 </button>
               </form>
             </div>
@@ -802,17 +800,17 @@ export default function App() {
               {!googleAuth.signedIn ? (
                 <div className="card-custom p-6 space-y-4 text-sm text-center">
                   <div className="flex justify-between items-center mb-1">
-                    <h4 className="font-extrabold text-lg mb-0">دخول الإدارة والموظفين</h4>
+                    <h4 className="font-extrabold text-lg mb-0">{t.loginStaffHeader}</h4>
                     <button
                       type="button"
                       onClick={() => setView('public')}
                       className="px-3 py-1.5 rounded-xl border border-[var(--theme-border-accent)] text-xs font-bold cursor-pointer"
                     >
-                      الرئيسية
+                      {t.homeBtn}
                     </button>
                   </div>
                   <p className="text-xs text-[var(--theme-text-muted)] leading-relaxed">
-                    لأمان بيانات النزلاء والفندق، سجّل الدخول أولاً بحساب Google المعتمد للمنشأة.
+                    {t.loginGoogleDesc}
                   </p>
                   <button
                     type="button"
@@ -820,26 +818,26 @@ export default function App() {
                     onClick={() => handleGoogleConnect(false)}
                     className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
                   >
-                    تسجيل الدخول بحساب Google
+                    {t.welcomeGoogleBtn}
                   </button>
                 </div>
               ) : !googleAuth.authorized ? (
                 <div className="card-custom p-6 space-y-4 text-sm text-center">
                   <div className="flex justify-between items-center mb-1">
-                    <h4 className="font-extrabold text-lg mb-0">حساب غير مخول</h4>
+                    <h4 className="font-extrabold text-lg mb-0">{t.loginUnauthorizedTitle}</h4>
                     <button
                       type="button"
                       onClick={() => setView('public')}
                       className="px-3 py-1.5 rounded-xl border border-[var(--theme-border-accent)] text-xs font-bold cursor-pointer"
                     >
-                      الرئيسية
+                      {t.homeBtn}
                     </button>
                   </div>
                   <p className="text-xs text-rose-600 font-bold" dir="ltr">
                     {googleAuth.email}
                   </p>
                   <p className="text-xs text-[var(--theme-text-muted)]">
-                    هذا الحساب غير مصرح له بإدارة هذا الفندق. اختر حساب المالك المعتمد.
+                    {t.loginUnauthorizedDesc}
                   </p>
                   <div className="space-y-2">
                     <button
@@ -848,7 +846,7 @@ export default function App() {
                       onClick={() => handleGoogleConnect(true)}
                       className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
                     >
-                      تبديل حساب Google
+                      {t.loginSwitchGoogle}
                     </button>
                     <button
                       type="button"
@@ -859,20 +857,20 @@ export default function App() {
                       }}
                       className="btn-grad-secondary w-full py-2.5 text-xs min-h-[42px]"
                     >
-                      الانتقال إلى فندقي / إنشاء فندق جديد
+                      {t.loginGoMyHotel}
                     </button>
                   </div>
                 </div>
               ) : (
                 <form onSubmit={handleLoginSubmit} className="card-custom p-6 space-y-4 text-sm">
                   <div className="flex justify-between items-center mb-1">
-                    <h4 className="font-extrabold text-lg mb-0">تسجيل الدخول</h4>
+                    <h4 className="font-extrabold text-lg mb-0">{t.loginFormTitle}</h4>
                     <button
                       type="button"
                       onClick={() => setView('public')}
                       className="px-3 py-1.5 rounded-xl border border-[var(--theme-border-accent)] text-xs font-bold cursor-pointer"
                     >
-                      الرئيسية
+                      {t.homeBtn}
                     </button>
                   </div>
 
@@ -885,18 +883,18 @@ export default function App() {
                       onClick={() => handleGoogleConnect(true)}
                       className="text-[var(--theme-accent-primary)] font-bold shrink-0 cursor-pointer"
                     >
-                      تبديل
+                      {t.loginSwitchShort}
                     </button>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold mb-1">الحساب / الموظف</label>
+                    <label className="block text-xs font-bold mb-1">{t.loginAccountLabel}</label>
                     <select
                       value={loginUser}
                       onChange={(e) => setLoginUser(e.target.value)}
                       className="hotel-select w-full px-3.5 py-2.5"
                     >
-                      <option value="__ADMIN__">Admin</option>
+                      <option value="__ADMIN__">{t.loginAdminLabel}</option>
                       {(publicState?.employees || []).map((emp) => (
                         <option key={emp.name} value={emp.name}>
                           {emp.name}
@@ -906,7 +904,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold mb-1">الرمز السري</label>
+                    <label className="block text-xs font-bold mb-1">{t.loginPasswordLabel}</label>
                     <input
                       type="password"
                       autoFocus
@@ -922,7 +920,7 @@ export default function App() {
                     disabled={busy}
                     className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
                   >
-                    دخول للنظام
+                    {t.loginSubmitBtn}
                   </button>
                 </form>
               )}
@@ -934,8 +932,10 @@ export default function App() {
             <div className="max-w-lg mx-auto px-4 pt-10">
               <div className="card-custom p-8 text-center space-y-3">
                 <ShieldAlert className="w-11 h-11 text-rose-600 mx-auto" />
-                <h3 className="text-rose-600 font-extrabold text-xl">انتهت صلاحية الترخيص</h3>
-                <p className="text-sm text-[var(--theme-text-muted)]">{expiredMessage}</p>
+                <h3 className="text-rose-600 font-extrabold text-xl">{t.expiredTitle}</h3>
+                <p className="text-sm text-[var(--theme-text-muted)]">
+                  {expiredMessage ? trError(expiredMessage) : t.expiredDefaultMsg}
+                </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                   <button
                     type="button"
@@ -943,14 +943,14 @@ export default function App() {
                     className="btn-grad-primary px-5 py-2.5 text-sm"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    <span>تحديث الحالة</span>
+                    <span>{t.expiredRefreshBtn}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowDevModal(true)}
                     className="btn-grad-secondary px-5 py-2.5 text-sm"
                   >
-                    تفعيل الترخيص
+                    {t.expiredActivateBtn}
                   </button>
                 </div>
               </div>
@@ -964,11 +964,11 @@ export default function App() {
               <div className="rooms-control-panel">
                 <div className="rooms-panel-top">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="font-extrabold text-xl mb-0">لوحة حالة الغرف</h4>
+                    <h4 className="font-extrabold text-xl mb-0">{t.dashTitle}</h4>
                     {searchQuery.trim() && (
                       <span className="search-free-badge">
                         <Search className="w-3.5 h-3.5" />
-                        <span>بحث شامل</span>
+                        <span>{t.dashSearchBadge}</span>
                       </span>
                     )}
                   </div>
@@ -982,7 +982,7 @@ export default function App() {
                           className="modern-ctrl-btn btn-modern-admin-back px-4 min-h-[46px] text-sm"
                         >
                           <Settings className="w-4 h-4" />
-                          <span>لوحة الإدارة</span>
+                          <span>{t.dashAdminBtn}</span>
                         </button>
                       )}
                     </div>
@@ -994,7 +994,7 @@ export default function App() {
                   {/* Category 1: حالات الغرف */}
                   <div className="category-box">
                     <div className="category-title">
-                      <span>حالات الغرف</span>
+                      <span>{t.dashStatusBoxTitle}</span>
                       <LayoutGrid className="w-4 h-4 text-[var(--theme-text-muted)]" />
                     </div>
                     <div className="status-grid-2x2">
@@ -1006,7 +1006,7 @@ export default function App() {
                         }`}
                       >
                         <LayoutGrid className="w-3.5 h-3.5" />
-                        <span>الكل ({stats.total})</span>
+                        <span>{tf('dashAllCount', { count: stats.total })}</span>
                       </button>
                       <button
                         type="button"
@@ -1016,7 +1016,7 @@ export default function App() {
                         }`}
                       >
                         <DoorOpen className="w-3.5 h-3.5" />
-                        <span>متاحة ({stats.available})</span>
+                        <span>{tf('dashAvailCount', { count: stats.available })}</span>
                       </button>
                       <button
                         type="button"
@@ -1026,7 +1026,7 @@ export default function App() {
                         }`}
                       >
                         <UserCheck className="w-3.5 h-3.5" />
-                        <span>مشغولة ({stats.occupied})</span>
+                        <span>{tf('dashOccCount', { count: stats.occupied })}</span>
                       </button>
                       <button
                         type="button"
@@ -1036,7 +1036,7 @@ export default function App() {
                         }`}
                       >
                         <Bookmark className="w-3.5 h-3.5" />
-                        <span>محجوزة ({stats.reserved})</span>
+                        <span>{tf('dashResCount', { count: stats.reserved })}</span>
                       </button>
                       <button
                         type="button"
@@ -1046,7 +1046,7 @@ export default function App() {
                         }`}
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>تنظيف ({stats.cleaning})</span>
+                        <span>{tf('dashCleanCount', { count: stats.cleaning })}</span>
                       </button>
                       <button
                         type="button"
@@ -1056,7 +1056,7 @@ export default function App() {
                         }`}
                       >
                         <Wrench className="w-3.5 h-3.5" />
-                        <span>صيانة ({stats.maintenance})</span>
+                        <span>{tf('dashMaintCount', { count: stats.maintenance })}</span>
                       </button>
                       <button
                         type="button"
@@ -1068,8 +1068,11 @@ export default function App() {
                         <Clock className="w-3.5 h-3.5" />
                         <span>
                           {stats.dueCheckout > 0
-                            ? `مغادرة اليوم: ${stats.dueTodayCount} | متأخرة: ${stats.overdueCount}`
-                            : 'مغادرة اليوم / متأخرة (0)'}
+                            ? tf('dashDueLine', {
+                                today: stats.dueTodayCount,
+                                overdue: stats.overdueCount,
+                              })
+                            : t.dashDueZero}
                         </span>
                       </button>
                     </div>
@@ -1078,7 +1081,7 @@ export default function App() {
                   {/* Category 2: التنقلات والإخلاء */}
                   <div className="category-box">
                     <div className="category-title">
-                      <span>التنقلات والإخلاء</span>
+                      <span>{t.dashMovesBoxTitle}</span>
                       <ArrowLeftRight className="w-4 h-4 text-[var(--theme-text-muted)]" />
                     </div>
                     <div className="actions-grid-2x2">
@@ -1088,7 +1091,7 @@ export default function App() {
                         className="modern-ctrl-btn btn-modern-transfer-guest py-2.5 px-2 text-xs min-h-[44px]"
                       >
                         <ArrowLeftRight className="w-4 h-4" />
-                        <span>نقل نزيل</span>
+                        <span>{t.dashTransferGuestBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -1096,7 +1099,7 @@ export default function App() {
                         className="modern-ctrl-btn btn-modern-transfer-res py-2.5 px-2 text-xs min-h-[44px]"
                       >
                         <Bookmark className="w-4 h-4" />
-                        <span>نقل حجز</span>
+                        <span>{t.dashTransferResBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -1104,7 +1107,7 @@ export default function App() {
                         className="span-full-col modern-ctrl-btn btn-modern-group-checkout py-2.5 px-3 text-xs min-h-[44px]"
                       >
                         <UserMinus className="w-4 h-4" />
-                        <span>إخلاء كروب</span>
+                        <span>{t.dashGroupCheckoutBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -1112,7 +1115,7 @@ export default function App() {
                         className="span-full-col modern-ctrl-btn btn-grad-teal py-2.5 px-3 text-xs min-h-[44px]"
                       >
                         <Archive className="w-4 h-4" />
-                        <span>أرشيف الكروبات</span>
+                        <span>{t.dashArchivedGroupsBtn}</span>
                       </button>
                     </div>
                   </div>
@@ -1120,7 +1123,7 @@ export default function App() {
                   {/* Category 3: التقارير والإدارة */}
                   <div className="category-box md:col-span-2 lg:col-span-1">
                     <div className="category-title">
-                      <span>التقارير والإدارة</span>
+                      <span>{t.dashReportsAdminTitle}</span>
                       <MapIcon className="w-4 h-4 text-[var(--theme-text-muted)]" />
                     </div>
                     <div className="reports-admin-merged-grid">
@@ -1130,7 +1133,7 @@ export default function App() {
                         className="modern-ctrl-btn btn-modern-report-map py-2.5 px-3 text-xs min-h-[46px]"
                       >
                         <MapIcon className="w-4 h-4" />
-                        <span>حالة الفندق</span>
+                        <span>{t.dashHotelStatusBtn}</span>
                       </button>
                       {companyFilter !== 'ALL' && (
                         <button
@@ -1139,7 +1142,7 @@ export default function App() {
                           className="modern-ctrl-btn btn-modern-report-group py-2.5 px-3 text-xs min-h-[46px]"
                         >
                           <Briefcase className="w-4 h-4" />
-                          <span>تقرير الكروب</span>
+                          <span>{t.dashGroupReportBtn}</span>
                         </button>
                       )}
                       {undoItem && (
@@ -1151,7 +1154,7 @@ export default function App() {
                           className="modern-ctrl-btn btn-modern-undo py-2.5 px-3 text-xs min-h-[46px]"
                         >
                           <RotateCcw className="w-4 h-4" />
-                          <span>تراجع عن آخر عملية</span>
+                          <span>{t.dashUndoBtn}</span>
                         </button>
                       )}
                     </div>
@@ -1170,15 +1173,15 @@ export default function App() {
                         setSearchQuery(e.target.value);
                         if (e.target.value.trim()) setStatusFilter('ALL');
                       }}
-                      placeholder="بحث بالاسم أو الجوال أو الغرفة..."
-                      className="hotel-input w-full pr-3.5 pl-9 py-2.5 text-sm"
+                      placeholder={t.dashSearchPh}
+                      className="hotel-input w-full ps-3.5 pe-9 py-2.5 text-sm"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        aria-label="مسح البحث"
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center justify-center cursor-pointer"
+                        aria-label={t.dashClearSearchAria}
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center justify-center cursor-pointer"
                       >
                         ✕
                       </button>
@@ -1191,7 +1194,7 @@ export default function App() {
                       onChange={(e) => setCompanyFilter(e.target.value)}
                       className="hotel-select w-full px-3 py-2.5 text-xs font-bold"
                     >
-                      <option value="ALL">كل الشركات / الكروبات</option>
+                      <option value="ALL">{t.dashAllCompanies}</option>
                       {companiesList.map((c) => (
                         <option key={c} value={c}>
                           {c}
@@ -1206,10 +1209,10 @@ export default function App() {
                       onChange={(e) => setRoomTypeFilter(e.target.value)}
                       className="hotel-select w-full px-3 py-2.5 text-xs font-bold"
                     >
-                      <option value="ALL">كل أنواع الغرف</option>
-                      {ROOM_TYPES_LIST.map((t) => (
-                        <option key={t} value={t}>
-                          {t} (المتاحة)
+                      <option value="ALL">{t.dashAllRoomTypes}</option>
+                      {ROOM_TYPES_LIST.map((rt) => (
+                        <option key={rt} value={rt}>
+                          {tf('dashRoomTypeAvailSuffix', { type: trType(rt) })}
                         </option>
                       ))}
                     </select>
@@ -1222,9 +1225,7 @@ export default function App() {
                 <div className="card-custom p-12 text-center space-y-2">
                   <BedDouble className="w-10 h-10 text-[var(--theme-text-muted)] mx-auto" />
                   <p className="text-sm font-bold">
-                    {rooms.length === 0
-                      ? 'لا توجد غرف مضافة بعد — افتح لوحة الإدارة لإضافة الغرف.'
-                      : 'لا توجد غرف تطابق شروط البحث الحالية.'}
+                    {rooms.length === 0 ? t.dashEmptyRoomsAddHint : t.dashNoMatchingRooms}
                   </p>
                 </div>
               ) : (
@@ -1265,26 +1266,26 @@ export default function App() {
                             : 'bg-emerald-600 text-white';
 
                     const statusLabel = isMaint
-                      ? 'تحت الصيانة'
+                      ? trStatus('تحت الصيانة')
                       : isClean
-                        ? 'تحت التنظيف'
+                        ? trStatus('تحت التنظيف')
                         : isOcc
-                          ? 'مشغولة'
+                          ? trStatus('مشغولة')
                           : isRes
-                            ? 'محجوزة'
-                            : 'متاحة';
+                            ? trStatus('محجوزة')
+                            : trStatus('متاحة');
 
                     return (
                       <button
                         key={rm.id}
                         type="button"
                         onClick={() => setSelectedRoom(rm)}
-                        className={`room-card ${cardVariant} p-4 text-right flex flex-col justify-between gap-2`}
+                        className={`room-card ${cardVariant} p-4 text-start flex flex-col justify-between gap-2`}
                       >
                         <div className="w-full">
                           <div className="flex justify-between items-center gap-2 mb-1.5">
                             <h5 className="text-lg font-extrabold mb-0 tabular-nums">
-                              غرفة {rm.number}
+                              {t.publicRoomUnit} {rm.number}
                             </h5>
                             <span className={`px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${badgeCls}`}>
                               {statusLabel}
@@ -1292,13 +1293,13 @@ export default function App() {
                           </div>
 
                           <div className="text-xs font-semibold text-[var(--theme-text-muted)] mb-2">
-                            {rm.type} • {rm.beds} أسرة
+                            {trType(rm.type)} • {tf('publicBedsCountLabel', { beds: rm.beds })}
                           </div>
 
                           {isOcc && (
                             <div className="space-y-1 text-xs border-t border-black/10 dark:border-white/10 pt-2">
                               <div className="font-extrabold truncate">
-                                النزيل: {rm.guestName || 'نزيل مقيم'}
+                                {t.dashGuestPrefix} {rm.guestName || t.dashResidentFallback}
                               </div>
                               {rm.companyName && (
                                 <div className="group-badge-pill">
@@ -1307,7 +1308,8 @@ export default function App() {
                                 </div>
                               )}
                               <div className="text-[var(--theme-text-muted)] tabular-nums">
-                                {rm.fromDate || '-'} ← {rm.toDate || '-'} ({rm.nights || 0} ليلة)
+                                {rm.fromDate || '-'} {isRtl ? '←' : '→'} {rm.toDate || '-'} (
+                                {rm.nights || 0} {t.nightSingle})
                               </div>
                               {dueSt && (
                                 <div
@@ -1317,13 +1319,14 @@ export default function App() {
                                 >
                                   <Clock className="w-3 h-3" />
                                   <span>
-                                    {dueSt === 'overdue' ? 'متأخر عن المغادرة' : 'مغادرة اليوم'}
+                                    {dueSt === 'overdue' ? t.dashDueOverdue : t.dashDueToday}
                                   </span>
                                 </div>
                               )}
                               {!rm.companyName && pricing.remainingAmount > 0 && (
                                 <div className="font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-                                  المتبقي: {pricing.remainingAmount.toLocaleString()} د.ع
+                                  {t.dashRemainingPrefix} {pricing.remainingAmount.toLocaleString()}{' '}
+                                  {t.currencyIqd}
                                 </div>
                               )}
                             </div>
@@ -1331,21 +1334,21 @@ export default function App() {
 
                           {!isOcc && !isMaint && !isClean && !isRes && (
                             <div className="text-[11px] text-[var(--theme-text-muted)] font-semibold pt-1">
-                              إدارة التسكين والحجز
+                              {t.dashManageStayHint}
                             </div>
                           )}
 
                           {isClean && (
                             <div className="text-xs text-sky-700 dark:text-sky-300 font-bold flex items-center gap-1.5 pt-1">
                               <Sparkles className="w-3.5 h-3.5" />
-                              <span>بانتظار تأكيد إتمام التنظيف</span>
+                              <span>{t.dashWaitingCleanHint}</span>
                             </div>
                           )}
 
                           {isMaint && (
                             <div className="text-xs text-slate-600 dark:text-slate-300 font-bold flex items-center gap-1.5 pt-1">
                               <Wrench className="w-3.5 h-3.5" />
-                              <span>تحت الصيانة — التسكين معطل</span>
+                              <span>{t.dashMaintDisabledHint}</span>
                             </div>
                           )}
 
@@ -1353,7 +1356,7 @@ export default function App() {
                             <div className="booking-alert-pill">
                               <Bookmark className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">
-                                حجز: {rm.bookingCustomer || '-'} ({rm.bookingFrom || '-'})
+                                {t.dashBookingPill} {rm.bookingCustomer || '-'} ({rm.bookingFrom || '-'})
                               </span>
                             </div>
                           )}
@@ -1387,7 +1390,7 @@ export default function App() {
         {showMobileBottomNav && (
           <nav
             className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--app-surface)] border-t border-[var(--theme-border-soft)] pb-safe shadow-lg"
-            aria-label="التنقل الرئيسي"
+            aria-label={t.mainNavAria}
           >
             <div className="h-14 flex items-center justify-around px-2 text-[11px] font-bold">
               <button
@@ -1400,7 +1403,7 @@ export default function App() {
                 }`}
               >
                 <LayoutGrid className="w-5 h-5" />
-                <span>الغرف</span>
+                <span>{t.navRooms}</span>
               </button>
               <button
                 type="button"
@@ -1411,7 +1414,7 @@ export default function App() {
                 className="flex flex-col items-center justify-center gap-0.5 min-w-[64px] py-1 text-[var(--theme-text-muted)] cursor-pointer"
               >
                 <MapIcon className="w-5 h-5" />
-                <span>الخارطة</span>
+                <span>{t.navMap}</span>
               </button>
               {currentUser?.role === 'ADMIN' && (
                 <button
@@ -1424,7 +1427,7 @@ export default function App() {
                   }`}
                 >
                   <Settings className="w-5 h-5" />
-                  <span>الإدارة</span>
+                  <span>{t.navAdmin}</span>
                 </button>
               )}
             </div>
@@ -1523,7 +1526,7 @@ export default function App() {
               .getState()
               .then((next) => {
                 if (next.isExpired) {
-                  setExpiredMessage(next.message || 'انتهت صلاحية الترخيص.');
+                  setExpiredMessage(next.message ? trError(next.message) : t.expiredDefaultMsg);
                   setView('expired');
                 } else {
                   handleStateUpdated(next);

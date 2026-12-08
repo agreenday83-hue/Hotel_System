@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import {
   calcNightsBetweenDates,
   captureElementToPngAndShare,
@@ -40,6 +41,7 @@ export const TransferGuestModal: React.FC<{
   onStateUpdated: (next: AppStateResponse) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }> = ({ open, rooms, onClose, onCaptureUndo, onStateUpdated, showAlert }) => {
+  const { t, tf, trType, trError } = useI18n();
   const occupied = rooms.filter((r) => String(r.status || '').trim() === 'مشغولة');
   const available = rooms.filter((r) => String(r.status || 'متاحة').trim() === 'متاحة');
   const [srcRow, setSrcRow] = useState<number>(0);
@@ -58,7 +60,7 @@ export const TransferGuestModal: React.FC<{
 
   const handleConfirm = async () => {
     if (!srcRow || !dstRow || srcRow === dstRow) {
-      return showAlert('تنبيه', 'اختر غرفة حالية وغرفة متاحة مختلفتين.', 'warn');
+      return showAlert(t.notice, t.trGuestSelectDiff, 'warn');
     }
     const srcRoom = rooms.find((r) => r.rowIndex === srcRow);
     const dstRoom = rooms.find((r) => r.rowIndex === dstRow);
@@ -74,19 +76,15 @@ export const TransferGuestModal: React.FC<{
             { rowIndex: dstRoom.rowIndex, room: JSON.parse(JSON.stringify(dstRoom)) },
           ],
         },
-        `تراجع عن نقل النزيل من ${srcRoom.number} إلى ${dstRoom.number}`
+        tf('trGuestUndoLabel', { src: srcRoom.number, dst: dstRoom.number })
       );
       const next = await api.transferOccupiedGuest(srcRow, dstRow);
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert(
-        'تم النقل',
-        `تم نقل النزيل إلى الغرفة ${dstRoom.number} وتحويل الغرفة السابقة إلى (تحت التنظيف).`,
-        'success'
-      );
+      showAlert(t.rmMovedTitle, tf('trGuestSuccessMsg', { dst: dstRoom.number }), 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر النقل.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -104,19 +102,20 @@ export const TransferGuestModal: React.FC<{
         <div className="btn-grad-primary rounded-none flex items-center justify-between px-5 py-4 text-white">
           <div className="flex items-center gap-2 font-extrabold text-sm">
             <ArrowLeftRight className="w-4 h-4" />
-            <span>نقل نزيل مقيم</span>
+            <span>{t.trGuestModalHeader}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+            aria-label={t.close}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="p-5 space-y-4 text-sm">
           <div>
-            <label className="block text-xs font-bold mb-1">الغرفة المشغولة الحالية</label>
+            <label className="block text-xs font-bold mb-1">{t.trGuestCurrRoomLabel}</label>
             <select
               value={srcRow}
               onChange={(e) => setSrcRow(Number(e.target.value))}
@@ -124,7 +123,7 @@ export const TransferGuestModal: React.FC<{
             >
               {occupied.map((r) => (
                 <option key={r.rowIndex} value={r.rowIndex}>
-                  غرفة {r.number} — {r.guestName || '-'}
+                  {t.publicRoomUnit} {r.number} — {r.guestName || '-'}
                   {r.companyName ? ` (${r.companyName})` : ''}
                 </option>
               ))}
@@ -133,36 +132,36 @@ export const TransferGuestModal: React.FC<{
           {selectedSrc && (
             <div className="hotel-subtle-box p-3 text-xs space-y-1">
               <div>
-                <strong>النزيل:</strong> {selectedSrc.guestName || '-'}
+                <strong>{t.dashGuestPrefix}</strong> {selectedSrc.guestName || '-'}
               </div>
               {selectedSrc.companyName && (
                 <div>
-                  <strong>الكروب:</strong> {selectedSrc.companyName}
+                  <strong>{t.rmCompanyGroupLabel}:</strong> {selectedSrc.companyName}
                 </div>
               )}
               <div>
-                <strong>الفترة:</strong> {selectedSrc.fromDate || '-'} إلى{' '}
-                {selectedSrc.toDate || '-'} ({selectedSrc.nights || '0'} ليالٍ)
+                <strong>{t.trGuestPeriodLabel}</strong> {selectedSrc.fromDate || '-'} {t.printToWord}{' '}
+                {selectedSrc.toDate || '-'} ({selectedSrc.nights || '0'} {t.nightsUnit})
               </div>
               <div>
-                <strong>المتبقي:</strong>{' '}
-                {parseNumericValue(selectedSrc.remainingAmount).toLocaleString()} دينار
+                <strong>{t.dashRemainingPrefix}</strong>{' '}
+                {parseNumericValue(selectedSrc.remainingAmount).toLocaleString()} {t.currencyDinar}
               </div>
             </div>
           )}
           <div>
-            <label className="block text-xs font-bold mb-1">الغرفة المتاحة للنقل إليها</label>
+            <label className="block text-xs font-bold mb-1">{t.trGuestTargetRoomLabel}</label>
             <select
               value={dstRow}
               onChange={(e) => setDstRow(Number(e.target.value))}
               className="hotel-select w-full px-3.5 py-2.5"
             >
               {available.length === 0 ? (
-                <option value={0}>لا توجد غرف متاحة حالياً</option>
+                <option value={0}>{t.trGuestNoAvailOpt}</option>
               ) : (
                 available.map((r) => (
                   <option key={r.rowIndex} value={r.rowIndex}>
-                    غرفة {r.number} ({r.type} | {r.beds})
+                    {t.publicRoomUnit} {r.number} ({trType(r.type)} | {r.beds})
                   </option>
                 ))
               )}
@@ -170,7 +169,7 @@ export const TransferGuestModal: React.FC<{
           </div>
           <div className="flex justify-between gap-2.5 pt-2">
             <button type="button" onClick={onClose} className="btn-grad-secondary px-5 min-h-[42px] text-xs">
-              إلغاء
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -178,7 +177,7 @@ export const TransferGuestModal: React.FC<{
               onClick={handleConfirm}
               className="btn-grad-primary px-5 min-h-[42px] text-xs disabled:opacity-50"
             >
-              تأكيد النقل
+              {t.trGuestConfirmBtn}
             </button>
           </div>
         </div>
@@ -196,6 +195,7 @@ export const TransferReservationModal: React.FC<{
   onStateUpdated: (next: AppStateResponse) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }> = ({ open, rooms, onClose, onCaptureUndo, onStateUpdated, showAlert }) => {
+  const { t, tf, trStatus, trType, trError } = useI18n();
   const reserved = rooms.filter((r) => r.hasBooking);
   const targets = rooms.filter(
     (r) => String(r.status || 'متاحة').trim() !== 'تحت الصيانة' && !r.hasBooking
@@ -230,15 +230,15 @@ export const TransferReservationModal: React.FC<{
             { rowIndex: selectedDst.rowIndex, room: JSON.parse(JSON.stringify(selectedDst)) },
           ],
         },
-        `تراجع عن نقل الحجز من ${selectedSrc.number} إلى ${selectedDst.number}`
+        tf('trResUndoLabel', { src: selectedSrc.number, dst: selectedDst.number })
       );
       const next = await api.transferRoomReservation(selectedSrc.rowIndex, selectedDst.rowIndex);
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert('تم النقل', `تم نقل الحجز إلى الغرفة ${selectedDst.number}.`, 'success');
+      showAlert(t.rmMovedTitle, tf('trResSuccessMsg', { dst: selectedDst.number }), 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر نقل الحجز.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -246,7 +246,7 @@ export const TransferReservationModal: React.FC<{
 
   const handleConfirm = () => {
     if (!srcRow || !dstRow || srcRow === dstRow) {
-      return showAlert('تنبيه', 'اختر غرفة محجوزة وغرفة هدف مختلفتين.', 'warn');
+      return showAlert(t.notice, t.trResSelectDiff, 'warn');
     }
     if (!selectedSrc || !selectedDst) return;
 
@@ -283,19 +283,20 @@ export const TransferReservationModal: React.FC<{
           <div className="btn-grad-warning rounded-none flex items-center justify-between px-5 py-4">
             <div className="flex items-center gap-2 font-extrabold text-sm">
               <Bookmark className="w-4 h-4" />
-              <span>نقل حجز مسبق</span>
+              <span>{t.trResModalHeader}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="min-h-[34px] min-w-[34px] rounded-lg bg-black/15 flex items-center justify-center cursor-pointer"
+              aria-label={t.close}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="p-5 space-y-4 text-sm">
             <div>
-              <label className="block text-xs font-bold mb-1">الغرفة المحجوزة</label>
+              <label className="block text-xs font-bold mb-1">{t.trResReservedRoomLabel}</label>
               <select
                 value={srcRow}
                 onChange={(e) => setSrcRow(Number(e.target.value))}
@@ -303,7 +304,7 @@ export const TransferReservationModal: React.FC<{
               >
                 {reserved.map((r) => (
                   <option key={r.rowIndex} value={r.rowIndex}>
-                    غرفة {r.number} — {r.bookingCustomer || '-'}
+                    {t.publicRoomUnit} {r.number} — {r.bookingCustomer || '-'}
                   </option>
                 ))}
               </select>
@@ -311,37 +312,39 @@ export const TransferReservationModal: React.FC<{
             {selectedSrc && (
               <div className="hotel-subtle-box p-3 text-xs space-y-1">
                 <div>
-                  <strong>الزبون:</strong> {selectedSrc.bookingCustomer || '-'}
+                  <strong>{t.rmCustomerNameLabel}:</strong> {selectedSrc.bookingCustomer || '-'}
                 </div>
                 <div>
-                  <strong>الجوال:</strong> {selectedSrc.bookingPhone || '-'}
+                  <strong>{t.rmMobileLabel}:</strong> {selectedSrc.bookingPhone || '-'}
                 </div>
                 <div>
-                  <strong>الفترة:</strong> {selectedSrc.bookingFrom || '-'} إلى{' '}
-                  {selectedSrc.bookingTo || '-'}
+                  <strong>{t.trGuestPeriodLabel}</strong> {selectedSrc.bookingFrom || '-'}{' '}
+                  {t.printToWord} {selectedSrc.bookingTo || '-'}
                 </div>
                 <div>
-                  <strong>العربون:</strong>{' '}
-                  {parseNumericValue(selectedSrc.bookingDeposit).toLocaleString()} دينار
+                  <strong>{t.rmDepositLabel}:</strong>{' '}
+                  {parseNumericValue(selectedSrc.bookingDeposit).toLocaleString()} {t.currencyDinar}
                 </div>
               </div>
             )}
             <div>
-              <label className="block text-xs font-bold mb-1">
-                الغرفة الوجهة لنقل الحجز (متاحة أو مشغولة)
-              </label>
+              <label className="block text-xs font-bold mb-1">{t.trResTargetRoomLabel}</label>
               <select
                 value={dstRow}
                 onChange={(e) => setDstRow(Number(e.target.value))}
                 className="hotel-select w-full px-3.5 py-2.5"
               >
                 {targets.length === 0 ? (
-                  <option value={0}>لا توجد غرف مناسبة لنقل الحجز</option>
+                  <option value={0}>{t.trResNoTargetOpt}</option>
                 ) : (
                   targets.map((r) => (
                     <option key={r.rowIndex} value={r.rowIndex}>
-                      غرفة {r.number} ({r.type} | {r.status || 'متاحة'}
-                      {r.status === 'مشغولة' ? ` — ${r.guestName || 'مقيم'}` : ''})
+                      {t.publicRoomUnit} {r.number} ({trType(r.type)} |{' '}
+                      {trStatus(r.status || 'متاحة')}
+                      {r.status === 'مشغولة'
+                        ? ` — ${r.guestName || t.trResOccupiedGuestFallback}`
+                        : ''}
+                      )
                     </option>
                   ))
                 )}
@@ -353,7 +356,7 @@ export const TransferReservationModal: React.FC<{
                 onClick={onClose}
                 className="btn-grad-secondary px-5 min-h-[42px] text-xs"
               >
-                إلغاء
+                {t.cancel}
               </button>
               <button
                 type="button"
@@ -361,7 +364,7 @@ export const TransferReservationModal: React.FC<{
                 onClick={handleConfirm}
                 className="btn-grad-warning px-5 min-h-[42px] text-xs disabled:opacity-50"
               >
-                تأكيد نقل الحجز
+                {t.trResConfirmBtn}
               </button>
             </div>
           </div>
@@ -372,11 +375,12 @@ export const TransferReservationModal: React.FC<{
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4">
           <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
             <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
-            <h4 className="font-extrabold text-base">تعارض مع إقامة حالية</h4>
+            <h4 className="font-extrabold text-base">{t.trResConflictTitle}</h4>
             <p className="text-xs text-[var(--theme-text-muted)] leading-relaxed">
-              الغرفة المستهدفة ({selectedDst.number}) مشغولة حالياً (
-              {selectedDst.guestName || 'نزيل مقيم'}) وفترة الحجز تتداخل مع الإقامة الحالية أو لم
-              تُحدد التواريخ بالكامل. هل تريد تخطي التنبيه وتثبيت نقل الحجز؟
+              {tf('trResConflictMsg', {
+                room: selectedDst.number,
+                guest: selectedDst.guestName || t.trResOccupiedGuestFallback,
+              })}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -385,14 +389,14 @@ export const TransferReservationModal: React.FC<{
                 onClick={executeTransfer}
                 className="btn-grad-warning min-h-[42px] text-xs"
               >
-                تخطي وتثبيت النقل
+                {t.trResConflictSkipBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setShowConflictConfirm(false)}
                 className="btn-grad-secondary min-h-[42px] text-xs"
               >
-                تراجع
+                {t.undo}
               </button>
             </div>
           </div>
@@ -412,6 +416,7 @@ export const GroupCheckoutModal: React.FC<{
   onStateUpdated: (next: AppStateResponse) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }> = ({ open, rooms, actorName, onClose, onCaptureUndo, onStateUpdated, showAlert }) => {
+  const { t, tf, trError } = useI18n();
   const occupiedByCompany: Record<string, RoomData[]> = {};
   rooms.forEach((r) => {
     const c = String(r.companyName || '').trim();
@@ -434,6 +439,7 @@ export const GroupCheckoutModal: React.FC<{
 
   const handleConfirm = async () => {
     if (!selected || matched.length === 0) return;
+    // Canonical Arabic audit stamp stored in Firebase
     const checkoutStamp = `${actorName} (إخلاء كروب ${selected} - ${new Date().toLocaleString('ar-IQ')})`;
     setBusy(true);
     try {
@@ -447,19 +453,15 @@ export const GroupCheckoutModal: React.FC<{
             room: JSON.parse(JSON.stringify(r)),
           })),
         },
-        `تراجع عن إخلاء ${selected}`
+        tf('grpCheckoutUndoLabel', { company: selected })
       );
       const next = await api.checkoutCompanyGroupRooms(selected, checkoutStamp);
       SoundFX.playOperation();
       onStateUpdated(next);
       onClose();
-      showAlert(
-        'تم الإخلاء',
-        `تم إخلاء غرف (${selected}) وترحيلها للأرشيف وتحويلها إلى (تحت التنظيف).`,
-        'success'
-      );
+      showAlert(t.rmCheckedOutTitle, tf('grpCheckoutSuccessMsg', { company: selected }), 'success');
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر الإخلاء الجماعي.', 'error');
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
       setBusy(false);
     }
@@ -477,30 +479,34 @@ export const GroupCheckoutModal: React.FC<{
         <div className="btn-grad-danger rounded-none flex items-center justify-between px-5 py-4 text-white">
           <div className="flex items-center gap-2 font-extrabold text-sm">
             <UserMinus className="w-4 h-4" />
-            <span>إخلاء جماعي لكروب / شركة</span>
+            <span>{t.grpCheckoutHeader}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+            aria-label={t.close}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="p-5 space-y-4 text-sm">
           <div>
-            <label className="block text-xs font-bold mb-1">الشركة أو الكروب</label>
+            <label className="block text-xs font-bold mb-1">{t.grpCheckoutSelectLabel}</label>
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
               className="hotel-select w-full px-3.5 py-2.5"
             >
               {companies.length === 0 ? (
-                <option value="">لا توجد كروبات مشغولة حالياً</option>
+                <option value="">{t.grpCheckoutNoGroupsOpt}</option>
               ) : (
                 companies.map((c) => (
                   <option key={c} value={c}>
-                    {c} ({occupiedByCompany[c].length} غرف)
+                    {tf('grpCheckoutRoomsCountFmt', {
+                      name: c,
+                      count: occupiedByCompany[c].length,
+                    })}
                   </option>
                 ))
               )}
@@ -508,18 +514,18 @@ export const GroupCheckoutModal: React.FC<{
           </div>
           <div className="hotel-subtle-box p-3.5 text-xs space-y-1.5">
             <div className="font-bold text-rose-600 dark:text-rose-400">
-              إخلاء ({matched.length}) غرفة وترحيلها للأرشيف:
+              {tf('grpCheckoutConfirmMsg', { count: matched.length })}
             </div>
             <div>
-              <strong>الغرف:</strong> {matched.map((r) => r.number).join('، ') || '-'}
+              <strong>{t.grpCheckoutRoomsLabel}</strong> {matched.map((r) => r.number).join('، ') || '-'}
             </div>
             {totalAmount > 0 && (
               <div className="font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                إجمالي حساب الكروب: {totalAmount.toLocaleString()} دينار
+                {tf('grpCheckoutTotalLabel', { total: totalAmount.toLocaleString() })}
               </div>
             )}
             <div className="text-[11px] text-[var(--theme-text-muted)]">
-              ستتحول الغرف المخلاة تلقائياً إلى حالة (تحت التنظيف).
+              {t.grpCheckoutAutoCleanHint}
             </div>
           </div>
           <div className="flex justify-between gap-2.5">
@@ -528,7 +534,7 @@ export const GroupCheckoutModal: React.FC<{
               onClick={onClose}
               className="btn-grad-secondary px-5 min-h-[42px] text-xs"
             >
-              إلغاء
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -536,7 +542,7 @@ export const GroupCheckoutModal: React.FC<{
               onClick={handleConfirm}
               className="btn-grad-danger px-5 min-h-[42px] text-xs disabled:opacity-50"
             >
-              تأكيد الإخلاء الجماعي
+              {t.grpCheckoutConfirmBtn}
             </button>
           </div>
         </div>
@@ -553,6 +559,7 @@ export const HotelMapModal: React.FC<{
   onClose: () => void;
   onPrint: (payload: PrintPayload) => void;
 }> = ({ open, rooms, brand, onClose, onPrint }) => {
+  const { t, tf, trStatus, trType, dir, dateLocale } = useI18n();
   const captureRef = useRef<HTMLDivElement>(null);
   if (!open) return null;
 
@@ -582,10 +589,10 @@ export const HotelMapModal: React.FC<{
             ? 'res'
             : 'avail';
 
-    const label = isMaint
-      ? 'صيانة'
+    const canonStatus = isMaint
+      ? 'تحت الصيانة'
       : isClean
-        ? 'تنظيف'
+        ? 'تحت التنظيف'
         : isOcc
           ? 'مشغولة'
           : isRes
@@ -597,20 +604,26 @@ export const HotelMapModal: React.FC<{
         ? `${r.guestName || ''} (${r.companyName})`
         : r.guestName || ''
       : r.bookingCustomer
-        ? `حجز: ${r.bookingCustomer}`
+        ? `${t.dashBookingPill} ${r.bookingCustomer}`
         : '';
 
     return {
       number: r.number,
       type: r.type,
       beds: r.beds,
-      status: label,
+      status: canonStatus,
       category,
       subtitle,
       guestName: r.guestName,
       bookingCustomer: r.bookingCustomer,
     };
   });
+
+  const renderTileBadge = (rm: (typeof mappedRooms)[number]) => {
+    if (rm.category === 'maint') return t.statusMaintShort;
+    if (rm.category === 'clean') return t.statusCleanShort;
+    return trStatus(rm.status);
+  };
 
   return (
     <>
@@ -625,12 +638,13 @@ export const HotelMapModal: React.FC<{
           <div className="flex items-center justify-between px-5 py-4 bg-[#0f172a] text-white">
             <div className="flex items-center gap-2 font-extrabold text-sm">
               <MapIcon className="w-4 h-4 text-amber-400" />
-              <span>خارطة وتقرير حالة الغرف</span>
+              <span>{t.hotelMapHeader}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+              aria-label={t.close}
             >
               <X className="w-4 h-4" />
             </button>
@@ -638,14 +652,16 @@ export const HotelMapModal: React.FC<{
           <div className="p-5 overflow-y-auto space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-center">
               <div className="p-2.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                <div className="text-[11px] text-[var(--theme-text-muted)] font-bold">الإجمالي</div>
+                <div className="text-[11px] text-[var(--theme-text-muted)] font-bold">
+                  {t.hotelMapTotalLabel}
+                </div>
                 <div className="text-xl font-extrabold text-[var(--theme-accent-primary)] tabular-nums">
                   {stats.total}
                 </div>
               </div>
               <div className="p-2.5 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/35">
                 <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  المتاحة
+                  {t.hotelMapAvailLabel}
                 </div>
                 <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {stats.available}
@@ -653,7 +669,7 @@ export const HotelMapModal: React.FC<{
               </div>
               <div className="p-2.5 rounded-xl border border-rose-500 bg-rose-50 dark:bg-rose-950/35">
                 <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                  المشغولة
+                  {t.hotelMapOccLabel}
                 </div>
                 <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
                   {stats.occupied}
@@ -661,21 +677,23 @@ export const HotelMapModal: React.FC<{
               </div>
               <div className="p-2.5 rounded-xl border border-amber-500 bg-amber-50 dark:bg-amber-950/35">
                 <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                  المحجوزة
+                  {t.hotelMapResLabel}
                 </div>
                 <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
                   {stats.reserved}
                 </div>
               </div>
               <div className="p-2.5 rounded-xl border border-sky-500 bg-sky-50 dark:bg-sky-950/35">
-                <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300">تنظيف</div>
+                <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                  {t.hotelMapCleanLabel}
+                </div>
                 <div className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
                   {stats.cleaning}
                 </div>
               </div>
               <div className="p-2.5 rounded-xl border border-slate-500 bg-slate-100 dark:bg-slate-800/50">
                 <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                  صيانة
+                  {t.hotelMapMaintLabel}
                 </div>
                 <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300 tabular-nums">
                   {stats.maintenance}
@@ -684,7 +702,7 @@ export const HotelMapModal: React.FC<{
             </div>
 
             <div>
-              <h6 className="font-bold text-sm mb-3">مخطط الغرف:</h6>
+              <h6 className="font-bold text-sm mb-3">{t.hotelMapRoomsGridTitle}</h6>
               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
                 {mappedRooms.map((rm) => {
                   const tileCls =
@@ -701,10 +719,10 @@ export const HotelMapModal: React.FC<{
                     <div key={rm.number} className={`map-tile ${tileCls} text-xs space-y-1`}>
                       <div className="flex justify-between items-center font-extrabold">
                         <span>{rm.number}</span>
-                        <span>{rm.status}</span>
+                        <span>{renderTileBadge(rm)}</span>
                       </div>
                       <div className="text-[11px] text-[var(--theme-text-muted)]">
-                        {rm.type} · {rm.beds}
+                        {trType(rm.type)} · {rm.beds}
                       </div>
                       {rm.subtitle && (
                         <div className="font-bold truncate text-[11px]">{rm.subtitle}</div>
@@ -721,7 +739,7 @@ export const HotelMapModal: React.FC<{
               onClick={onClose}
               className="btn-grad-secondary px-4 min-h-[40px] text-xs"
             >
-              إغلاق
+              {t.close}
             </button>
             <div className="flex gap-2">
               <button
@@ -736,7 +754,7 @@ export const HotelMapModal: React.FC<{
                 className="btn-grad-success px-4 min-h-[40px] text-xs"
               >
                 <Share2 className="w-4 h-4" />
-                <span>مشاركة</span>
+                <span>{t.share}</span>
               </button>
               <button
                 type="button"
@@ -744,7 +762,7 @@ export const HotelMapModal: React.FC<{
                   onPrint({
                     kind: 'hotel_map',
                     brand,
-                    dateStr: new Date().toLocaleDateString('ar-IQ'),
+                    dateStr: new Date().toLocaleDateString(dateLocale),
                     stats,
                     rooms: mappedRooms,
                   })
@@ -752,7 +770,7 @@ export const HotelMapModal: React.FC<{
                 className="btn-grad-primary px-4 min-h-[40px] text-xs"
               >
                 <Printer className="w-4 h-4" />
-                <span>طباعة</span>
+                <span>{t.print}</span>
               </button>
             </div>
           </div>
@@ -761,30 +779,32 @@ export const HotelMapModal: React.FC<{
 
       {/* Off-screen PNG capture */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-        <div ref={captureRef} dir="rtl" className="report-capture-card">
+        <div ref={captureRef} dir={dir} className="report-capture-card">
           <UnifiedPrintHeader
             brand={brand}
-            title="تقرير خارطة حالة الغرف"
-            subtitle={`التاريخ: ${new Date().toLocaleDateString('ar-IQ')}`}
+            title={t.hotelMapCaptureTitle}
+            subtitle={tf('printDateLabel', { date: new Date().toLocaleDateString(dateLocale) })}
             compact
             logoOnly
           />
           <div className="grid grid-cols-6 gap-2 mb-4 text-center text-[11px] font-bold">
-            <div className="border border-slate-300 rounded-lg p-2">الإجمالي: {stats.total}</div>
+            <div className="border border-slate-300 rounded-lg p-2">
+              {t.printStatsTotal} {stats.total}
+            </div>
             <div className="border border-emerald-500 bg-emerald-50 rounded-lg p-2 text-emerald-800">
-              المتاحة: {stats.available}
+              {t.printStatsAvail} {stats.available}
             </div>
             <div className="border border-rose-500 bg-rose-50 rounded-lg p-2 text-rose-800">
-              المشغولة: {stats.occupied}
+              {t.printStatsOcc} {stats.occupied}
             </div>
             <div className="border border-amber-500 bg-amber-50 rounded-lg p-2 text-amber-800">
-              المحجوزة: {stats.reserved}
+              {t.printStatsRes} {stats.reserved}
             </div>
             <div className="border border-sky-500 bg-sky-50 rounded-lg p-2 text-sky-800">
-              التنظيف: {stats.cleaning}
+              {t.printStatsClean} {stats.cleaning}
             </div>
             <div className="border border-slate-500 bg-slate-100 rounded-lg p-2 text-slate-800">
-              الصيانة: {stats.maintenance}
+              {t.printStatsMaint} {stats.maintenance}
             </div>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -802,11 +822,13 @@ export const HotelMapModal: React.FC<{
               return (
                 <div key={rm.number} className={`rounded-lg border p-2 text-xs ${cls}`}>
                   <div className="flex justify-between font-bold">
-                    <span>غرفة {rm.number}</span>
-                    <span>{rm.status}</span>
+                    <span>
+                      {t.publicRoomUnit} {rm.number}
+                    </span>
+                    <span>{renderTileBadge(rm)}</span>
                   </div>
                   <div className="text-[11px] text-slate-600 mt-0.5">
-                    {rm.type} · {rm.beds}
+                    {trType(rm.type)} · {rm.beds}
                   </div>
                 </div>
               );
@@ -827,6 +849,7 @@ export const CompanyGroupReportModal: React.FC<{
   onClose: () => void;
   onPrint: (payload: PrintPayload) => void;
 }> = ({ open, groupName, rooms, brand, onClose, onPrint }) => {
+  const { t, tf, trType, dir, dateLocale } = useI18n();
   const captureRef = useRef<HTMLDivElement>(null);
   if (!open || !groupName || groupName === 'ALL') return null;
 
@@ -856,7 +879,9 @@ export const CompanyGroupReportModal: React.FC<{
 
   const uniq = Array.from(new Set(nightsArr));
   const durationLabel =
-    uniq.length === 1 ? `${uniq[0]} أيام` : `مختلفة (${nightsArr.join(' / ')})`;
+    uniq.length === 1
+      ? `${uniq[0]} ${t.daysSuffix}`
+      : tf('variedDuration', { list: nightsArr.join(' / ') });
 
   return (
     <>
@@ -871,21 +896,26 @@ export const CompanyGroupReportModal: React.FC<{
           <div className="btn-grad-info rounded-none flex items-center justify-between px-5 py-4 text-white">
             <div className="flex items-center gap-2 font-extrabold text-sm">
               <Briefcase className="w-4 h-4" />
-              <span>تصدير تقرير الكروب</span>
+              <span>{t.grpRepExportTitle}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="min-h-[32px] min-w-[32px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+              aria-label={t.close}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="p-6 text-center space-y-4">
-            <p className="font-extrabold text-base mb-1">اختر صيغة التصدير: {groupName}</p>
+            <p className="font-extrabold text-base mb-1">
+              {tf('grpRepChooseFormat', { name: groupName })}
+            </p>
             <p className="text-xs text-[var(--theme-text-muted)] tabular-nums">
-              عدد الغرف: {mapped.length} · إجمالي النزلاء: {totalGuests}
-              {grandTotalAmount > 0 ? ` · الإجمالي: ${grandTotalAmount.toLocaleString()} د.ع` : ''}
+              {tf('grpRepMetaLine', { rooms: mapped.length, guests: totalGuests })}
+              {grandTotalAmount > 0
+                ? tf('grpRepMetaTotalSuffix', { total: grandTotalAmount.toLocaleString() })
+                : ''}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -896,7 +926,7 @@ export const CompanyGroupReportModal: React.FC<{
                     kind: 'group_report',
                     brand,
                     groupName,
-                    dateStr: new Date().toLocaleDateString('ar-IQ'),
+                    dateStr: new Date().toLocaleDateString(dateLocale),
                     rooms: mapped,
                     totalGuests,
                     durationLabel,
@@ -906,7 +936,7 @@ export const CompanyGroupReportModal: React.FC<{
                 className="btn-grad-primary min-h-[42px] text-xs"
               >
                 <Printer className="w-4 h-4" />
-                <span>طباعة</span>
+                <span>{t.print}</span>
               </button>
               <button
                 type="button"
@@ -921,7 +951,7 @@ export const CompanyGroupReportModal: React.FC<{
                 className="btn-grad-success min-h-[42px] text-xs"
               >
                 <Share2 className="w-4 h-4" />
-                <span>مشاركة</span>
+                <span>{t.share}</span>
               </button>
             </div>
           </div>
@@ -930,11 +960,11 @@ export const CompanyGroupReportModal: React.FC<{
 
       {/* Off-screen PNG capture */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-        <div ref={captureRef} dir="rtl" className="report-capture-card">
+        <div ref={captureRef} dir={dir} className="report-capture-card">
           <UnifiedPrintHeader
             brand={brand}
-            title={`تقرير كروب: ${groupName}`}
-            subtitle={`التاريخ: ${new Date().toLocaleDateString('ar-IQ')}`}
+            title={tf('printGroupReportTitle', { name: groupName })}
+            subtitle={tf('printDateLabel', { date: new Date().toLocaleDateString(dateLocale) })}
             compact
           />
           <div className="grid grid-cols-3 gap-2.5">
@@ -944,36 +974,39 @@ export const CompanyGroupReportModal: React.FC<{
                 className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1"
               >
                 <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                  <span>غرفة {rm.number}</span>
-                  <span>{rm.type}</span>
+                  <span>
+                    {t.publicRoomUnit} {rm.number}
+                  </span>
+                  <span>{trType(rm.type)}</span>
                 </div>
                 <div>
-                  <strong>النزيل:</strong> {rm.guestName || '-'}
+                  <strong>{t.printGuestCol}</strong> {rm.guestName || '-'}
                 </div>
                 <div>
-                  <strong>النزلاء:</strong> {rm.guestsCount} · <strong>الليالي:</strong> {rm.nights}
+                  <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
+                  <strong>{t.printNightsCol}</strong> {rm.nights}
                 </div>
                 <div className="text-slate-600">
-                  {rm.fromDate || '-'} إلى {rm.toDate || '-'}
+                  {rm.fromDate || '-'} {t.printToWord} {rm.toDate || '-'}
                 </div>
                 <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                  إجمالي الغرفة: {rm.roomTotal.toLocaleString()} د.ع
+                  {t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
                 </div>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-4 gap-2.5 mt-4 pt-3 border-t-2 border-slate-900 text-center text-xs font-bold">
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              عدد الغرف: {mapped.length}
+              {t.printRoomsCountLine} {mapped.length}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              إجمالي النزلاء: {totalGuests}
+              {t.printTotalGuestsLine} {totalGuests}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              المدة: {durationLabel}
+              {t.printDurationLine} {durationLabel}
             </div>
             <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
-              المجموع الكلي: {grandTotalAmount.toLocaleString()} د.ع
+              {t.printGrandTotalLine} {grandTotalAmount.toLocaleString()} {t.currencyIqd}
             </div>
           </div>
         </div>
@@ -990,6 +1023,7 @@ export const ArchivedGroupsModal: React.FC<{
   onPrint: (payload: PrintPayload) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }> = ({ open, brand, onClose, onPrint, showAlert }) => {
+  const { t, tf, trType, trError, dir, isRtl, dateLocale } = useI18n();
   const [groups, setGroups] = useState<ArchivedGroupSummary[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1022,10 +1056,10 @@ export const ArchivedGroupsModal: React.FC<{
       .getArchivedCompanyGroups()
       .then((res) => setGroups(res.groups || []))
       .catch((err) =>
-        showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تحميل أرشيف الكروبات.', 'error')
+        showAlert(t.error, err instanceof Error ? trError(err.message) : t.archErrLoadList, 'error')
       )
       .finally(() => setLoading(false));
-  }, [open, showAlert]);
+  }, [open, showAlert, t.error, t.archErrLoadList, trError]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1066,11 +1100,13 @@ export const ArchivedGroupsModal: React.FC<{
     });
     const uniq = Array.from(new Set(nightsArr));
     const durationLabel =
-      uniq.length === 1 ? `${uniq[0]} أيام` : `مختلفة (${nightsArr.join(' / ')})`;
+      uniq.length === 1
+        ? `${uniq[0]} ${t.daysSuffix}`
+        : tf('variedDuration', { list: nightsArr.join(' / ') });
 
     return {
       groupName: details.companyName,
-      dateStr: details.checkoutDay || new Date().toLocaleDateString('ar-IQ'),
+      dateStr: details.checkoutDay || new Date().toLocaleDateString(dateLocale),
       rooms: mapped,
       totalGuests,
       durationLabel,
@@ -1106,10 +1142,16 @@ export const ArchivedGroupsModal: React.FC<{
         return;
       }
     } catch (err) {
-      showAlert('خطأ', err instanceof Error ? err.message : 'تعذر تحميل تفاصيل الكروب.', 'error');
+      showAlert(
+        t.error,
+        err instanceof Error ? trError(err.message) : t.archErrLoadDetails,
+        'error'
+      );
     }
     setBusyKey('');
   };
+
+  const dirArrow = isRtl ? '←' : '→';
 
   return (
     <>
@@ -1124,12 +1166,13 @@ export const ArchivedGroupsModal: React.FC<{
           <div className="btn-grad-teal rounded-none flex items-center justify-between px-5 py-4 text-white">
             <div className="flex items-center gap-2 font-extrabold text-sm">
               <Archive className="w-4 h-4" />
-              <span>أرشيف فواتير الكروبات والشركات ({groups.length})</span>
+              <span>{tf('archModalHeader', { count: groups.length })}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+              aria-label={t.close}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1137,13 +1180,13 @@ export const ArchivedGroupsModal: React.FC<{
 
           <div className="p-4 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
             <div className="relative">
-              <Search className="w-4 h-4 text-[var(--theme-text-muted)] absolute right-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--theme-text-muted)] absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="ابحث باسم الشركة / الكروب أو تاريخ الإخلاء..."
-                className="hotel-input w-full pr-10 pl-4 py-2.5 text-sm"
+                placeholder={t.archSearchPh}
+                className="hotel-input w-full ps-10 pe-4 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -1151,11 +1194,11 @@ export const ArchivedGroupsModal: React.FC<{
           <div className="p-4 overflow-y-auto space-y-2.5">
             {loading ? (
               <div className="py-10 text-center text-xs text-[var(--theme-text-muted)]">
-                جاري تحميل أرشيف الكروبات...
+                {t.archLoadingMsg}
               </div>
             ) : filtered.length === 0 ? (
               <div className="py-10 text-center text-xs text-[var(--theme-text-muted)]">
-                لا توجد كروبات مؤرشفة مطابقة للبحث.
+                {t.archEmptyMsg}
               </div>
             ) : (
               filtered.map((g) => (
@@ -1166,14 +1209,18 @@ export const ArchivedGroupsModal: React.FC<{
                   <div className="space-y-1">
                     <div className="text-sm font-extrabold">{g.companyName}</div>
                     <div className="text-[var(--theme-text-muted)] tabular-nums">
-                      الفترة: {g.fromDate || '-'} ← {g.toDate || '-'} · تاريخ الإخلاء:{' '}
-                      <strong>{g.checkoutDay || '-'}</strong>
+                      {t.archPeriodLabel} {g.fromDate || '-'} {dirArrow} {g.toDate || '-'} ·{' '}
+                      {t.archCheckoutDayLabel} <strong>{g.checkoutDay || '-'}</strong>
                     </div>
                     <div className="flex flex-wrap gap-3 font-bold tabular-nums pt-0.5">
-                      <span>الغرف: {g.roomCount}</span>
-                      <span>النزلاء: {g.totalGuests}</span>
+                      <span>
+                        {t.printRoomsCountLine} {g.roomCount}
+                      </span>
+                      <span>
+                        {t.printTotalGuestsLine} {g.totalGuests}
+                      </span>
                       <span className="text-emerald-600 dark:text-emerald-400">
-                        الإجمالي: {g.totalAmount.toLocaleString()} د.ع
+                        {t.archGrandTotalShort} {g.totalAmount.toLocaleString()} {t.currencyIqd}
                       </span>
                     </div>
                   </div>
@@ -1186,7 +1233,7 @@ export const ArchivedGroupsModal: React.FC<{
                       className="btn-grad-primary min-h-[38px] px-3 text-xs disabled:opacity-50"
                     >
                       <Printer className="w-3.5 h-3.5" />
-                      <span>طباعة</span>
+                      <span>{t.print}</span>
                     </button>
                     <button
                       type="button"
@@ -1195,7 +1242,7 @@ export const ArchivedGroupsModal: React.FC<{
                       className="btn-grad-success min-h-[38px] px-3 text-xs disabled:opacity-50"
                     >
                       <Share2 className="w-3.5 h-3.5" />
-                      <span>مشاركة</span>
+                      <span>{t.share}</span>
                     </button>
                   </div>
                 </div>
@@ -1205,7 +1252,7 @@ export const ArchivedGroupsModal: React.FC<{
 
           <div className="px-5 py-3 border-t border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex justify-end">
             <button type="button" onClick={onClose} className="btn-grad-secondary px-5 py-2 text-xs">
-              إغلاق
+              {t.close}
             </button>
           </div>
         </div>
@@ -1214,11 +1261,11 @@ export const ArchivedGroupsModal: React.FC<{
       {/* Off-screen PNG capture for Archived Group */}
       {captureData && (
         <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-          <div ref={captureRef} dir="rtl" className="report-capture-card">
+          <div ref={captureRef} dir={dir} className="report-capture-card">
             <UnifiedPrintHeader
               brand={brand}
-              title={`تقرير أرشيف كروب: ${captureData.groupName}`}
-              subtitle={`تاريخ الإخلاء: ${captureData.dateStr}`}
+              title={tf('archCaptureTitle', { name: captureData.groupName })}
+              subtitle={tf('archCaptureSubtitle', { date: captureData.dateStr })}
               compact
             />
             <div className="grid grid-cols-3 gap-2.5">
@@ -1228,37 +1275,39 @@ export const ArchivedGroupsModal: React.FC<{
                   className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1"
                 >
                   <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                    <span>غرفة {rm.number}</span>
-                    <span>{rm.type}</span>
+                    <span>
+                      {t.publicRoomUnit} {rm.number}
+                    </span>
+                    <span>{trType(rm.type)}</span>
                   </div>
                   <div>
-                    <strong>النزيل:</strong> {rm.guestName}
+                    <strong>{t.printGuestCol}</strong> {rm.guestName}
                   </div>
                   <div>
-                    <strong>النزلاء:</strong> {rm.guestsCount} · <strong>الليالي:</strong>{' '}
-                    {rm.nights}
+                    <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
+                    <strong>{t.printNightsCol}</strong> {rm.nights}
                   </div>
                   <div className="text-slate-600">
-                    {rm.fromDate} إلى {rm.toDate}
+                    {rm.fromDate} {t.printToWord} {rm.toDate}
                   </div>
                   <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                    الإجمالي: {rm.roomTotal.toLocaleString()} د.ع
+                    {t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
                   </div>
                 </div>
               ))}
             </div>
             <div className="grid grid-cols-4 gap-2.5 mt-4 pt-3 border-t-2 border-slate-900 text-center text-xs font-bold">
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                عدد الغرف: {captureData.rooms.length}
+                {t.printRoomsCountLine} {captureData.rooms.length}
               </div>
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                إجمالي النزلاء: {captureData.totalGuests}
+                {t.printTotalGuestsLine} {captureData.totalGuests}
               </div>
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                المدة: {captureData.durationLabel}
+                {t.printDurationLine} {captureData.durationLabel}
               </div>
               <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
-                المجموع: {captureData.grandTotalAmount.toLocaleString()} د.ع
+                {t.archGrandTotalShort} {captureData.grandTotalAmount.toLocaleString()} {t.currencyIqd}
               </div>
             </div>
           </div>

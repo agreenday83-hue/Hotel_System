@@ -1,4 +1,12 @@
 import { toBlob } from 'html-to-image';
+import {
+  formatTemplate,
+  getLanguageMeta,
+  getSavedLanguage,
+  TRANSLATIONS,
+  translateBackendMessage,
+  translateRoomType,
+} from './i18n';
 import type { HotelBrandInfo, PaymentMethod, RoomData } from '../types';
 
 export const PROGRAM_ICON_URL = '/pwa-512x512.png';
@@ -106,7 +114,11 @@ export function formatWhatsappPhone(phoneRaw: string): string {
 
 export function buildWhatsappInquiryUrl(phoneRaw: string, roomNumber: string, roomType: string): string {
   const cleanPhone = formatWhatsappPhone(phoneRaw);
-  const msg = `استفسار عن حجز الغرفة ${roomNumber} (${roomType})`;
+  const lang = getSavedLanguage();
+  const msg = formatTemplate(TRANSLATIONS[lang].whatsappInquiryMsg, {
+    roomNumber,
+    roomType: translateRoomType(roomType, lang),
+  });
   const encoded = encodeURIComponent(msg);
   return cleanPhone ? `https://wa.me/${cleanPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
@@ -762,37 +774,40 @@ export function generateQrPngDataUrl(text: string, pxSize = 240, centerLabel = '
   }
 }
 
-export function extractFriendlyErrorMessage(err: unknown, fallback = 'تعذر إتمام العملية.'): string {
+export function extractFriendlyErrorMessage(err: unknown, fallback?: string): string {
+  const lang = getSavedLanguage();
+  const t = TRANSLATIONS[lang];
+  const fb = fallback ? translateBackendMessage(fallback, lang) : t.errGenericOp;
   const raw = err instanceof Error ? err.message : String(err ?? '');
-  if (!raw) return fallback;
+  if (!raw) return fb;
   try {
     const parsed = JSON.parse(raw) as { error?: string; operationType?: string };
     if (parsed && parsed.operationType) {
       const inner = String(parsed.error || '');
       if (inner.includes('Missing or insufficient permissions') || inner.includes('permission-denied')) {
-        return 'لا تملك صلاحية تنفيذ هذه العملية على قاعدة البيانات. تأكد من تسجيل الدخول بحساب Google المعتمد.';
+        return t.errDbPermission;
       }
       if (inner.includes('Quota exceeded')) {
-        return 'تم تجاوز الحد اليومي لقاعدة البيانات. يرجى المحاولة لاحقاً.';
+        return t.errDbQuota;
       }
-      return fallback;
+      return fb;
     }
   } catch {
     // not JSON
   }
   if (raw.includes('auth/popup-blocked')) {
-    return 'المتصفح حجب نافذة تسجيل الدخول بـ Google. يرجى السماح بالنوافذ المنبثقة لهذا الموقع والمحاولة مجدداً.';
+    return t.errPopupBlocked;
   }
   if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
-    return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.';
+    return t.errPopupClosed;
   }
   if (raw.includes('auth/unauthorized-domain')) {
-    return 'هذا النطاق غير مضاف في قائمة النطاقات المصرح بها في Firebase Auth.';
+    return t.errUnauthorizedDomain;
   }
   if (raw.includes('auth/network-request-failed')) {
-    return 'تعذر الاتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.';
+    return t.errNetworkFailed;
   }
-  return raw;
+  return translateBackendMessage(raw, lang);
 }
 
 export function fileToBase64(
@@ -1069,9 +1084,13 @@ export async function renderStructuredReceiptToPngBlob(
   const fontCairo = '"Cairo", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
   const fontMono = '"IBM Plex Mono", "Cairo", monospace';
 
-  const hotelName = String(opts.brand?.hotelName || 'rTm لإدارة الفنادق').trim();
+  const lang = getSavedLanguage();
+  const meta = getLanguageMeta(lang);
+  const dict = TRANSLATIONS[lang];
+
+  const hotelName = String(opts.brand?.hotelName || dict.defaultBrandTitle).trim();
   const titleText = String(opts.title || '').trim();
-  const serialText = opts.serial ? `المرجع: ${opts.serial}` : '';
+  const serialText = opts.serial ? `${dict.printRefPrefix} ${opts.serial}` : '';
   const subtitleText = String(opts.subtitle || '').trim();
   const footerText = String(opts.footerText || '').trim();
 
@@ -1149,7 +1168,7 @@ export async function renderStructuredReceiptToPngBlob(
   if (!ctx) return null;
 
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  ctx.direction = 'rtl';
+  ctx.direction = meta.dir;
   ctx.textBaseline = 'middle';
 
   // Full white background (for PNG transparency safety)
@@ -1223,21 +1242,39 @@ export async function renderStructuredReceiptToPngBlob(
   measuredRows.forEach((mr, idx) => {
     const startTextY = rowTop + ROW_PAD_Y + ROW_LINE_H / 2;
 
-    // Right side (Label)
-    ctx.textAlign = 'right';
-    ctx.font = `700 13px ${fontCairo}`;
-    ctx.fillStyle = '#475569';
-    mr.lLines.forEach((line, li) => {
-      ctx.fillText(line, WIDTH - PAD, startTextY + li * ROW_LINE_H);
-    });
+    if (meta.dir === 'ltr') {
+      // Left side (Label)
+      ctx.textAlign = 'left';
+      ctx.font = `700 13px ${fontCairo}`;
+      ctx.fillStyle = '#475569';
+      mr.lLines.forEach((line, li) => {
+        ctx.fillText(line, PAD, startTextY + li * ROW_LINE_H);
+      });
 
-    // Left side (Value)
-    ctx.textAlign = 'left';
-    ctx.font = `800 13.5px ${fontCairo}`;
-    ctx.fillStyle = '#0f172a';
-    mr.vLines.forEach((line, vi) => {
-      ctx.fillText(line, PAD, startTextY + vi * ROW_LINE_H);
-    });
+      // Right side (Value)
+      ctx.textAlign = 'right';
+      ctx.font = `800 13.5px ${fontCairo}`;
+      ctx.fillStyle = '#0f172a';
+      mr.vLines.forEach((line, vi) => {
+        ctx.fillText(line, WIDTH - PAD, startTextY + vi * ROW_LINE_H);
+      });
+    } else {
+      // Right side (Label)
+      ctx.textAlign = 'right';
+      ctx.font = `700 13px ${fontCairo}`;
+      ctx.fillStyle = '#475569';
+      mr.lLines.forEach((line, li) => {
+        ctx.fillText(line, WIDTH - PAD, startTextY + li * ROW_LINE_H);
+      });
+
+      // Left side (Value)
+      ctx.textAlign = 'left';
+      ctx.font = `800 13.5px ${fontCairo}`;
+      ctx.fillStyle = '#0f172a';
+      mr.vLines.forEach((line, vi) => {
+        ctx.fillText(line, PAD, startTextY + vi * ROW_LINE_H);
+      });
+    }
 
     rowTop += mr.height;
 

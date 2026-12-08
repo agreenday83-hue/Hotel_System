@@ -10,6 +10,7 @@ import {
   Phone,
   Shield,
 } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import {
   buildWhatsappInquiryUrl,
   collectHotelUniquePhones,
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) => {
+  const { t, tf, trStatus, trType, isRtl } = useI18n();
   const [imgIndex, setImgIndex] = useState(0);
   const [txtIndex, setTxtIndex] = useState(0);
   const [showRoomsModal, setShowRoomsModal] = useState(false);
@@ -190,12 +192,12 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
           <div className="hotel-logo-frame">
             <HotelLogo
               src={logoSrc}
-              alt={publicState.hotelName || 'شعار الفندق'}
+              alt={publicState.hotelName || t.publicLogoAlt}
               animated
             />
           </div>
           <p className="font-bold text-[var(--theme-accent-primary)] text-lg mt-2 mb-0">
-            نتمنى لكم إقامة سعيدة
+            {t.publicWelcomeWish}
           </p>
         </div>
 
@@ -235,7 +237,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                   className="hotel-map-btn-cell btn-grad-primary px-3.5 py-2 text-xs font-bold shadow-sm no-underline"
                 >
                   <MapPin className="w-3.5 h-3.5" />
-                  <span>موقع الفندق</span>
+                  <span>{t.publicHotelLocationBtn}</span>
                 </a>
               )}
               {hasEmail && (
@@ -249,7 +251,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
         )}
 
         <h1 className="font-extrabold text-[var(--theme-heading)] text-2xl sm:text-3xl mb-4 mt-2">
-          {publicState.hotelName || 'مرحباً بكم في الفندق'}
+          {publicState.hotelName || t.publicWelcomeDefaultTitle}
         </h1>
 
         {/* Image Carousel */}
@@ -257,7 +259,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
           <div className="relative mb-5 carousel-stage-bg overflow-hidden shadow-md">
             <img
               src={images[imgIndex]}
-              alt={`صورة الفندق ${imgIndex + 1}`}
+              alt={tf('publicHotelPhotoAlt', { index: imgIndex + 1 })}
               referrerPolicy="no-referrer"
               className="w-full max-h-[420px] object-contain mx-auto rounded-[15px]"
             />
@@ -266,18 +268,18 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                 <button
                   type="button"
                   onClick={() => setImgIndex((imgIndex - 1 + images.length) % images.length)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 min-h-[42px] min-w-[42px] rounded-full bg-black/50 text-white flex items-center justify-center cursor-pointer"
-                  aria-label="السابق"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 min-h-[42px] min-w-[42px] rounded-full bg-black/50 text-white flex items-center justify-center cursor-pointer"
+                  aria-label={t.publicPrevSlide}
                 >
-                  <ChevronRight className="w-5 h-5" />
+                  {isRtl ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => setImgIndex((imgIndex + 1) % images.length)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 min-h-[42px] min-w-[42px] rounded-full bg-black/50 text-white flex items-center justify-center cursor-pointer"
-                  aria-label="التالي"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 min-h-[42px] min-w-[42px] rounded-full bg-black/50 text-white flex items-center justify-center cursor-pointer"
+                  aria-label={t.publicNextSlide}
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  {isRtl ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
                 </button>
               </>
             )}
@@ -302,7 +304,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     className={`h-2 rounded-full transition-all cursor-pointer ${
                       idx === txtIndex ? 'w-6 bg-[var(--theme-accent-primary)]' : 'w-2 bg-slate-300'
                     }`}
-                    aria-label={`عرض ${idx + 1}`}
+                    aria-label={tf('publicSlideAria', { index: idx + 1 })}
                   />
                 ))}
               </div>
@@ -319,7 +321,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
             className="w-full btn-grad-success py-3.5 px-6 text-base sm:text-lg font-extrabold shadow-md"
           >
             <DoorOpen className="w-5 h-5" />
-            <span>الغرف المتاحة والحجز</span>
+            <span>{t.publicAvailableRoomsAndBook}</span>
           </button>
         </div>
 
@@ -330,7 +332,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
             className="btn-grad-secondary px-4 py-2 text-xs font-bold"
           >
             <Shield className="w-4 h-4" />
-            <span>دخول الإدارة والموظفين</span>
+            <span>{t.publicStaffLoginBtn}</span>
           </button>
         </div>
       </div>
@@ -346,25 +348,25 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 bg-emerald-600 text-white">
-              <h5 className="font-bold text-base mb-0">الغرف المتاحة ({availableRooms.length})</h5>
+              <h5 className="font-bold text-base mb-0">
+                {tf('publicAvailableRoomsModalTitle', { count: availableRooms.length })}
+              </h5>
               <button
                 type="button"
                 onClick={() => setShowRoomsModal(false)}
                 className="w-8 h-8 rounded-lg bg-white/15 border border-white/30 text-white font-extrabold flex items-center justify-center cursor-pointer"
-                aria-label="إغلاق"
+                aria-label={t.close}
               >
                 ×
               </button>
             </div>
 
             <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
-              <p className="text-xs text-[var(--theme-text-muted)]">
-                استعرض الغرف المتاحة والتواصل الفوري عبر واتساب:
-              </p>
+              <p className="text-xs text-[var(--theme-text-muted)]">{t.publicAvailableRoomsHint}</p>
 
               {availableRooms.length === 0 ? (
                 <div className="text-center py-10 text-sm text-[var(--theme-text-muted)]">
-                  لا توجد غرف متاحة حالياً.
+                  {t.publicNoRoomsAvailable}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[450px] overflow-y-auto p-0.5">
@@ -375,14 +377,14 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     >
                       <div className="flex items-center justify-between">
                         <h5 className="font-extrabold text-base text-emerald-700 dark:text-emerald-400 mb-0">
-                          غرفة {room.number}
+                          {t.publicRoomUnit} {room.number}
                         </h5>
                         <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-600 text-white">
-                          متاحة
+                          {trStatus(room.status)}
                         </span>
                       </div>
                       <p className="text-xs text-[var(--theme-text-muted)] mb-0">
-                        {room.type} • {room.beds} أسرة
+                        {trType(room.type)} • {tf('publicBedsCountLabel', { beds: room.beds })}
                       </p>
                       <div className="grid gap-2">
                         <button
@@ -395,7 +397,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                           className="btn-grad-primary py-2 text-xs font-bold"
                         >
                           <Images className="w-4 h-4" />
-                          <span>الصور ({room.images?.length || 0})</span>
+                          <span>{tf('publicPhotosBtn', { count: room.images?.length || 0 })}</span>
                         </button>
                         <a
                           href={buildWhatsappInquiryUrl(primaryPhone, room.number, room.type)}
@@ -404,7 +406,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                           className="btn-grad-success py-2 text-xs font-bold no-underline"
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span>حجز عبر واتساب</span>
+                          <span>{t.publicBookWhatsappBtn}</span>
                         </a>
                       </div>
                     </div>
@@ -422,7 +424,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                   className="btn-grad-primary px-3.5 py-2 text-xs font-bold no-underline"
                 >
                   <MapPin className="w-4 h-4" />
-                  <span>موقع الفندق</span>
+                  <span>{t.publicHotelLocationBtn}</span>
                 </a>
               ) : (
                 <span />
@@ -432,7 +434,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                 onClick={() => setShowRoomsModal(false)}
                 className="btn-grad-secondary px-5 py-2 text-xs font-bold"
               >
-                إغلاق
+                {t.close}
               </button>
             </div>
           </div>
@@ -451,7 +453,9 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-700">
               <div className="flex items-center gap-2">
-                <h5 className="font-bold text-base mb-0">صور غرفة {galleryRoom.number}</h5>
+                <h5 className="font-bold text-base mb-0">
+                  {tf('publicRoomPhotosTitle', { room: galleryRoom.number })}
+                </h5>
                 <span className="px-2.5 py-0.5 rounded-md bg-slate-700 text-xs font-bold tabular-nums">
                   {galleryImages.length > 0 ? `${galleryIndex + 1} / ${galleryImages.length}` : '0 / 0'}
                 </span>
@@ -460,7 +464,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                 type="button"
                 onClick={() => setGalleryRoom(null)}
                 className="w-8 h-8 rounded-lg bg-white/15 border border-white/30 text-white font-extrabold flex items-center justify-center cursor-pointer"
-                aria-label="إغلاق"
+                aria-label={t.close}
               >
                 ×
               </button>
@@ -473,7 +477,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     type="button"
                     onClick={() => adjustGalleryZoom(-0.4)}
                     className="btn-grad-secondary px-3 py-1.5 text-xs font-bold"
-                    title="تصغير"
+                    title={t.publicZoomOut}
                   >
                     -
                   </button>
@@ -484,7 +488,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     type="button"
                     onClick={() => adjustGalleryZoom(0.4)}
                     className="btn-grad-secondary px-3 py-1.5 text-xs font-bold"
-                    title="تكبير"
+                    title={t.publicZoomIn}
                   >
                     +
                   </button>
@@ -493,15 +497,13 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     onClick={resetGalleryZoom}
                     className="btn-grad-info px-3 py-1.5 text-xs font-bold"
                   >
-                    إعادة ضبط
+                    {t.publicZoomReset}
                   </button>
                 </div>
               )}
 
               {galleryImages.length === 0 ? (
-                <p className="text-center text-slate-400 py-12 text-sm">
-                  لا توجد صور مضافة لهذه الغرفة حالياً.
-                </p>
+                <p className="text-center text-slate-400 py-12 text-sm">{t.publicNoPhotosRoom}</p>
               ) : (
                 <>
                   <div
@@ -526,7 +528,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                     <img
                       ref={zoomImgRef}
                       src={galleryImages[galleryIndex]}
-                      alt={`غرفة ${galleryRoom.number} - ${galleryIndex + 1}`}
+                      alt={`${t.publicRoomUnit} ${galleryRoom.number} - ${galleryIndex + 1}`}
                       referrerPolicy="no-referrer"
                       className="touch-zoom-img"
                     />
@@ -539,15 +541,15 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                         onClick={prevGallerySlide}
                         className="btn-grad-secondary px-4 py-2 text-xs font-bold"
                       >
-                        السابق
+                        {t.publicPrevSlide}
                       </button>
-                      <div className="text-xs text-sky-400">اسحب للتنقل • انقر مرتين للتكبير</div>
+                      <div className="text-xs text-sky-400">{t.publicGalleryHint}</div>
                       <button
                         type="button"
                         onClick={nextGallerySlide}
                         className="btn-grad-secondary px-4 py-2 text-xs font-bold"
                       >
-                        التالي
+                        {t.publicNextSlide}
                       </button>
                     </div>
                   )}
@@ -563,7 +565,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                             setGalleryIndex(idx);
                           }}
                           className={`room-gallery-thumb ${idx === galleryIndex ? 'active' : ''}`}
-                          aria-label={`صورة ${idx + 1}`}
+                          aria-label={tf('publicPhotoAria', { index: idx + 1 })}
                         >
                           <img src={thumbUrl} alt="" referrerPolicy="no-referrer" />
                         </button>
@@ -580,7 +582,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
                 onClick={() => setGalleryRoom(null)}
                 className="btn-grad-secondary px-6 py-2 text-xs font-bold"
               >
-                إغلاق
+                {t.close}
               </button>
             </div>
           </div>

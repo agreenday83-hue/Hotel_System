@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { getSavedLanguage, TRANSLATIONS, translateBackendMessage } from '../lib/i18n';
 
 interface State {
   hasError: boolean;
@@ -13,32 +14,36 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   static getDerivedStateFromError(error: Error): State {
-    let message = 'حدث خطأ غير متوقع في التطبيق.';
+    const lang = getSavedLanguage();
+    const t = TRANSLATIONS[lang];
+    let message = t.errorBoundaryTitle;
     try {
       const parsed = JSON.parse(error.message);
       if (parsed && parsed.operationType) {
-        message = 'تعذر إتمام العملية بسبب الصلاحيات أو الاتصال بقاعدة البيانات.';
+        message = t.errorBoundaryDbError;
       }
     } catch {
-      if (error.message) message = error.message;
+      if (error.message) message = translateBackendMessage(error.message, lang);
     }
     return { hasError: true, message };
   }
 
   render() {
     if (this.state.hasError) {
+      const lang = getSavedLanguage();
+      const t = TRANSLATIONS[lang];
       return (
         <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--app-bg)] text-[var(--theme-text-main)]">
           <div className="card-custom max-w-md w-full p-6 text-center space-y-4">
             <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto" />
-            <h3 className="text-lg font-extrabold text-rose-600">تنبيه النظام</h3>
+            <h3 className="text-lg font-extrabold text-rose-600">{t.errorBoundaryHeader}</h3>
             <p className="text-sm text-[var(--theme-text-muted)]">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="btn-grad-primary px-5 py-2.5 text-xs font-bold"
             >
-              إعادة تحميل الصفحة
+              {t.reloadApp}
             </button>
           </div>
         </div>

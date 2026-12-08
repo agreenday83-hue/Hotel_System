@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api, authHelpers } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { extractFriendlyErrorMessage, SoundFX } from '../lib/utils';
 import type { AppStateResponse, PlayStoreConfig } from '../types';
 
@@ -32,6 +33,7 @@ export const DeveloperModal: React.FC<Props> = ({
   onStateUpdated,
   showAlert,
 }) => {
+  const { t, tf, trError } = useI18n();
   const [googleSignedIn, setGoogleSignedIn] = useState(true);
   const [devPass, setDevPass] = useState('');
   const [verified, setVerified] = useState(false);
@@ -43,7 +45,7 @@ export const DeveloperModal: React.FC<Props> = ({
   const [playForm, setPlayForm] = useState<PlayStoreConfig>({
     packageName: 'com.rtm.hotel',
     sha256Fingerprints: [],
-    appName: hotelName || 'rTm لإدارة الفنادق',
+    appName: hotelName || t.defaultBrandTitle,
     shortName: 'rTm',
     versionName: '1.0.0',
   });
@@ -145,7 +147,7 @@ export const DeveloperModal: React.FC<Props> = ({
       const s = await api.getDevStatus();
       setGoogleSignedIn(s.googleSignedIn !== false);
     } catch (err) {
-      showAlert('خطأ', extractFriendlyErrorMessage(err, 'تعذر تسجيل الدخول بـ Google.'), 'error');
+      showAlert(t.error, extractFriendlyErrorMessage(err, t.googleSignInErrorMsg), 'error');
     } finally {
       setBusy(false);
     }
@@ -153,7 +155,7 @@ export const DeveloperModal: React.FC<Props> = ({
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!devPass.trim()) return showAlert('تنبيه', 'أدخل رمز المطور.', 'warn');
+    if (!devPass.trim()) return showAlert(t.notice, t.devWarnEnterPass, 'warn');
     setBusy(true);
     try {
       const res = await api.checkDeveloperAccess(devPass);
@@ -164,7 +166,7 @@ export const DeveloperModal: React.FC<Props> = ({
         const pc: PlayStoreConfig = res.playConfig || {
           packageName: 'com.rtm.hotel',
           sha256Fingerprints: [],
-          appName: hotelName || 'rTm لإدارة الفنادق',
+          appName: hotelName || t.defaultBrandTitle,
           shortName: 'rTm',
           versionName: '1.0.0',
         };
@@ -172,7 +174,7 @@ export const DeveloperModal: React.FC<Props> = ({
         setFingerprintsText((pc.sha256Fingerprints || []).join('\n'));
       }
     } catch (err) {
-      showAlert('خطأ تحقق', extractFriendlyErrorMessage(err, 'رمز المطور غير صحيح.'), 'error');
+      showAlert(t.devErrVerifyTitle, extractFriendlyErrorMessage(err, t.devErrVerifyMsg), 'error');
     } finally {
       setBusy(false);
     }
@@ -188,11 +190,11 @@ export const DeveloperModal: React.FC<Props> = ({
         isActive,
       });
       SoundFX.playOperation();
-      showAlert('تم التحديث', res.message, 'success');
+      showAlert(t.updated, trError(res.message), 'success');
       onClose();
       onLicenseUpdated();
     } catch (err) {
-      showAlert('خطأ', extractFriendlyErrorMessage(err, 'تعذر الحفظ.'), 'error');
+      showAlert(t.error, extractFriendlyErrorMessage(err, t.devErrSaveMsg), 'error');
     } finally {
       setBusy(false);
     }
@@ -212,7 +214,7 @@ export const DeveloperModal: React.FC<Props> = ({
           ...playForm,
           packageName: playForm.packageName.trim(),
           sha256Fingerprints: fingerprints,
-          appName: playForm.appName.trim() || hotelName || 'rTm لإدارة الفنادق',
+          appName: playForm.appName.trim() || hotelName || t.defaultBrandTitle,
           shortName: (playForm.shortName.trim() || 'rTm').slice(0, 12),
           versionName: playForm.versionName.trim() || '1.0.0',
         },
@@ -225,17 +227,9 @@ export const DeveloperModal: React.FC<Props> = ({
         onStateUpdated(res.appState);
       }
       await runTwaDiagnostics();
-      showAlert(
-        'تم الحفظ',
-        'تم تحديث بيانات Google Play وتحديث ملف assetlinks.json مباشرة.',
-        'success'
-      );
+      showAlert(t.saved, t.devPlaySavedMsg, 'success');
     } catch (err) {
-      showAlert(
-        'خطأ',
-        extractFriendlyErrorMessage(err, 'تعذر حفظ إعدادات Google Play.'),
-        'error'
-      );
+      showAlert(t.error, extractFriendlyErrorMessage(err, t.devPlaySaveErr), 'error');
     } finally {
       setBusy(false);
     }
@@ -244,9 +238,9 @@ export const DeveloperModal: React.FC<Props> = ({
   const copyCommand = async (cmd: string) => {
     try {
       await navigator.clipboard.writeText(cmd);
-      showAlert('تم النسخ', 'تم نسخ الأمر إلى الحافظة.', 'success');
+      showAlert(t.copied, t.devCopiedMsg, 'success');
     } catch {
-      showAlert('تنبيه', 'انسخ الأمر يدوياً من المربع.', 'info');
+      showAlert(t.notice, t.devCopyManualMsg, 'info');
     }
   };
 
@@ -271,13 +265,13 @@ export const DeveloperModal: React.FC<Props> = ({
         <div className="flex items-center justify-between px-5 py-4 bg-[#0f172a] text-white shrink-0">
           <div className="flex items-center gap-2 font-bold text-sm">
             <KeyRound className="w-4 h-4 text-amber-400" />
-            <span>بوابة المطور والترخيص</span>
+            <span>{t.devModalTitle}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-lg bg-white/15 border border-white/30 text-white font-extrabold flex items-center justify-center cursor-pointer"
-            aria-label="إغلاق"
+            aria-label={t.close}
           >
             ×
           </button>
@@ -287,7 +281,7 @@ export const DeveloperModal: React.FC<Props> = ({
           {!googleSignedIn ? (
             <div className="space-y-4 text-center">
               <p className="text-xs text-[var(--theme-text-muted)] leading-relaxed">
-                سجّل الدخول بحساب Google المالك للوصول إلى إعدادات المطور.
+                {t.devGoogleLead}
               </p>
               <button
                 type="button"
@@ -295,20 +289,20 @@ export const DeveloperModal: React.FC<Props> = ({
                 onClick={handleGoogleSignIn}
                 className="btn-grad-primary w-full min-h-[44px] text-sm font-bold disabled:opacity-60"
               >
-                تسجيل الدخول بحساب Google
+                {t.welcomeGoogleBtn}
               </button>
             </div>
           ) : !verified ? (
             <form onSubmit={handleVerify} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1.5">رمز المطور</label>
+                <label className="block text-xs font-bold mb-1.5">{t.devPassLabel}</label>
                 <input
                   type="password"
                   autoFocus
                   value={devPass}
                   onChange={(e) => setDevPass(e.target.value)}
                   className="hotel-input w-full px-3.5 py-2.5 text-sm"
-                  placeholder="أدخل رمز المطور"
+                  placeholder={t.devPassPh}
                 />
               </div>
               <button
@@ -316,7 +310,7 @@ export const DeveloperModal: React.FC<Props> = ({
                 disabled={busy}
                 className="btn-grad-secondary w-full min-h-[44px] text-sm font-bold disabled:opacity-60"
               >
-                تحقق
+                {t.devVerifyBtn}
               </button>
             </form>
           ) : (
@@ -324,7 +318,7 @@ export const DeveloperModal: React.FC<Props> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center gap-1.5 mb-0">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>تم التحقق بنجاح.</span>
+                  <span>{t.devVerifiedOk}</span>
                 </p>
 
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--app-surface-subtle)] border border-[var(--theme-border-soft)]">
@@ -338,7 +332,7 @@ export const DeveloperModal: React.FC<Props> = ({
                     }`}
                   >
                     <KeyRound className="w-3.5 h-3.5" />
-                    <span>ترخيص التشغيل</span>
+                    <span>{t.devTabLicense}</span>
                   </button>
                   <button
                     type="button"
@@ -350,7 +344,7 @@ export const DeveloperModal: React.FC<Props> = ({
                     }`}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
-                    <span>إعداد تطبيق أندرويد</span>
+                    <span>{t.devTabAndroid}</span>
                   </button>
                 </div>
               </div>
@@ -358,7 +352,7 @@ export const DeveloperModal: React.FC<Props> = ({
               {activeTab === 'license' ? (
                 <form onSubmit={handleSaveExpiry} className="space-y-4">
                   <div className="hotel-subtle-box p-3 text-xs flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--theme-text-muted)]">الحالة الحالية:</span>
+                    <span className="font-bold text-[var(--theme-text-muted)]">{t.devCurrentStatus}</span>
                     <span
                       className={`px-2.5 py-0.5 rounded-md font-extrabold text-white ${
                         !isActive
@@ -371,18 +365,18 @@ export const DeveloperModal: React.FC<Props> = ({
                       }`}
                     >
                       {!isActive
-                        ? 'متوقف'
+                        ? t.devStatusStopped
                         : !expiryDate
-                          ? 'مفتوح (بدون تاريخ انتهاء)'
+                          ? t.devStatusOpen
                           : !Number.isNaN(new Date(`${expiryDate}T23:59:59.999`).getTime()) &&
                               Date.now() > new Date(`${expiryDate}T23:59:59.999`).getTime()
-                            ? `منتهي (${expiryDate})`
-                            : `مفعّل حتى ${expiryDate}`}
+                            ? tf('devStatusExpired', { date: expiryDate })
+                            : tf('devStatusActiveUntil', { date: expiryDate })}
                     </span>
                   </div>
 
                   <label className="hotel-subtle-box flex items-center justify-between p-3 cursor-pointer">
-                    <span className="text-sm font-bold">تفعيل النظام</span>
+                    <span className="text-sm font-bold">{t.devEnableSystem}</span>
                     <input
                       type="checkbox"
                       checked={isActive}
@@ -394,7 +388,7 @@ export const DeveloperModal: React.FC<Props> = ({
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label className="block text-xs font-bold">
-                        تاريخ انتهاء الترخيص (اختياري)
+                        {t.devExpiryOptionalLabel}
                       </label>
                       <button
                         type="button"
@@ -404,7 +398,7 @@ export const DeveloperModal: React.FC<Props> = ({
                         }}
                         className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
-                        تفعيل مفتوح (بدون تاريخ)
+                        {t.devActivateOpenQuick}
                       </button>
                     </div>
                     <input
@@ -414,7 +408,7 @@ export const DeveloperModal: React.FC<Props> = ({
                       className="hotel-input w-full px-3.5 py-2.5 text-sm"
                     />
                     <p className="text-[11px] text-[var(--theme-text-muted)] mt-1 mb-0">
-                      اترك التاريخ فارغاً لتشغيل النظام والواجهة العامة للزوار بشكل مفتوح ودائم.
+                      {t.devExpiryHint}
                     </p>
                   </div>
 
@@ -423,7 +417,7 @@ export const DeveloperModal: React.FC<Props> = ({
                     disabled={busy}
                     className="btn-grad-success w-full min-h-[44px] text-sm font-bold disabled:opacity-60"
                   >
-                    حفظ وتحديث
+                    {t.devSaveUpdateBtn}
                   </button>
                 </form>
               ) : (
@@ -431,7 +425,7 @@ export const DeveloperModal: React.FC<Props> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-extrabold text-sm text-[var(--theme-accent-primary)]">
                       <Smartphone className="w-4 h-4" />
-                      <span>جاهزية النشر على Google Play (TWA &amp; AssetLinks)</span>
+                      <span>{t.devTwaHeading}</span>
                     </div>
                     <button
                       type="button"
@@ -439,7 +433,7 @@ export const DeveloperModal: React.FC<Props> = ({
                       className="btn-grad-info px-3 py-1.5 text-xs"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>إعادة الفحص</span>
+                      <span>{t.devRecheckBtn}</span>
                     </button>
                   </div>
 
@@ -447,23 +441,23 @@ export const DeveloperModal: React.FC<Props> = ({
                     {[
                       {
                         ok: twaChecks.secureOrigin,
-                        label: 'اتصال HTTPS آمن',
-                        detail: 'مطلوب لتطبيقات TWA',
+                        label: t.devChkHttps,
+                        detail: t.devChkHttpsSub,
                       },
                       {
                         ok: twaChecks.manifestOk,
-                        label: 'ملف manifest.webmanifest',
-                        detail: 'Standalone + أيقونات 192/512',
+                        label: t.devChkManifest,
+                        detail: t.devChkManifestSub,
                       },
                       {
                         ok: twaChecks.swActive,
-                        label: 'Service Worker نشط',
-                        detail: 'العمل دون اتصال والتخزين المؤقت',
+                        label: t.devChkSw,
+                        detail: t.devChkSwSub,
                       },
                       {
                         ok: twaChecks.assetLinksOk,
-                        label: 'assetlinks.json مباشر',
-                        detail: 'التحقق التلقائي من ملكية النطاق',
+                        label: t.devChkAssetLinks,
+                        detail: t.devChkAssetLinksSub,
                       },
                     ].map((chk) => (
                       <div
@@ -492,12 +486,12 @@ export const DeveloperModal: React.FC<Props> = ({
                     >
                       <div className="flex items-center gap-2 font-extrabold text-xs">
                         <QrCode className="w-4 h-4 text-emerald-600" />
-                        <span>ربط حزمة أندرويد (.well-known/assetlinks.json)</span>
+                        <span>{t.devBindAndroidTitle}</span>
                       </div>
 
                       <div>
                         <label className="block text-xs font-bold mb-1">
-                          اسم الحزمة (Package Name)
+                          {t.devPkgNameLabel}
                         </label>
                         <input
                           type="text"
@@ -513,7 +507,7 @@ export const DeveloperModal: React.FC<Props> = ({
 
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="block text-xs font-bold mb-1">اسم التطبيق</label>
+                          <label className="block text-xs font-bold mb-1">{t.devAppNameLabel}</label>
                           <input
                             type="text"
                             value={playForm.appName}
@@ -524,7 +518,7 @@ export const DeveloperModal: React.FC<Props> = ({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold mb-1">الاسم المختصر</label>
+                          <label className="block text-xs font-bold mb-1">{t.devShortNameLabel}</label>
                           <input
                             type="text"
                             maxLength={12}
@@ -536,7 +530,7 @@ export const DeveloperModal: React.FC<Props> = ({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold mb-1">الإصدار</label>
+                          <label className="block text-xs font-bold mb-1">{t.devVersionLabel}</label>
                           <input
                             type="text"
                             dir="ltr"
@@ -551,7 +545,7 @@ export const DeveloperModal: React.FC<Props> = ({
 
                       <div>
                         <label className="block text-xs font-bold mb-1">
-                          بصمات التوقيع SHA-256 (Google Play App Signing Key)
+                          {t.devSha256Label}
                         </label>
                         <textarea
                           rows={2}
@@ -568,13 +562,13 @@ export const DeveloperModal: React.FC<Props> = ({
                         disabled={busy}
                         className="btn-grad-primary w-full py-2 text-xs"
                       >
-                        حفظ وتحديث إعدادات Google Play
+                        {t.devSavePlayBtn}
                       </button>
                     </form>
 
                     <div className="hotel-subtle-box p-4 space-y-2.5 text-xs">
                       <div className="font-extrabold">
-                        أوامر بناء حزمة Android (.aab) عبر Bubblewrap:
+                        {t.devBubblewrapHeading}
                       </div>
                       <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 text-sky-300 font-mono-nums text-[11px]">
                         <code dir="ltr" className="truncate">
@@ -584,7 +578,7 @@ export const DeveloperModal: React.FC<Props> = ({
                           type="button"
                           onClick={() => copyCommand(bubblewrapInitCmd)}
                           className="p-1.5 rounded-lg bg-white/10 text-white shrink-0 cursor-pointer"
-                          title="نسخ"
+                          title={t.devCopyTitle}
                         >
                           <Clipboard className="w-3.5 h-3.5" />
                         </button>
@@ -595,7 +589,7 @@ export const DeveloperModal: React.FC<Props> = ({
                           type="button"
                           onClick={() => copyCommand(bubblewrapBuildCmd)}
                           className="p-1.5 rounded-lg bg-white/10 text-white shrink-0 cursor-pointer"
-                          title="نسخ"
+                          title={t.devCopyTitle}
                         >
                           <Clipboard className="w-3.5 h-3.5" />
                         </button>
