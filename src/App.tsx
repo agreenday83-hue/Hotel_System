@@ -358,7 +358,7 @@ export default function App() {
           : '');
       if (hotelUrl && !finalState.hotelBarcode) {
         try {
-          const qr = generateQrPngDataUrl(hotelUrl, 240);
+          const qr = generateQrPngDataUrl(hotelUrl, 360, 'rTm');
           if (qr) {
             finalState = await api.updateHotelSettings({ hotelBarcode: qr, removeBarcode: false });
           }

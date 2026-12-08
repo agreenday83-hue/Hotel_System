@@ -329,7 +329,7 @@ export function computeStoredRoomPricing(room: RoomData): StayPricingResult {
 
 /* ==================== Self-Contained QR Matrix & PNG Generator ==================== */
 
-export function createQrMatrix(text: string): number[][] | null {
+export function createQrMatrix(text: string, ecLevel: 'M' | 'H' = 'M'): number[][] | null {
   const strText = String(text || '');
   let bytes: number[];
   if (typeof TextEncoder !== 'undefined') {
@@ -341,7 +341,7 @@ export function createQrMatrix(text: string): number[][] | null {
   }
   if (bytes.length === 0) return null;
 
-  const VERSIONS: Array<[number, number, number, number, number, number, number[]] | null> = [
+  const VERSIONS_M: Array<[number, number, number, number, number, number, number[]] | null> = [
     null,
     [26, 10, 1, 16, 0, 0, []],
     [44, 16, 1, 28, 0, 0, [6, 18]],
@@ -358,6 +358,30 @@ export function createQrMatrix(text: string): number[][] | null {
     [532, 22, 8, 37, 1, 38, [6, 34, 62]],
     [581, 24, 4, 40, 5, 41, [6, 26, 46, 66]],
   ];
+
+  const VERSIONS_H: Array<[number, number, number, number, number, number, number[]] | null> = [
+    null,
+    [26, 17, 1, 9, 0, 0, []],
+    [44, 28, 1, 16, 0, 0, [6, 18]],
+    [70, 22, 2, 13, 0, 0, [6, 22]],
+    [100, 16, 4, 9, 0, 0, [6, 26]],
+    [134, 22, 2, 11, 2, 12, [6, 30]],
+    [172, 28, 4, 15, 0, 0, [6, 34]],
+    [196, 26, 4, 13, 1, 14, [6, 22, 38]],
+    [242, 26, 4, 14, 2, 15, [6, 24, 42]],
+    [292, 24, 4, 12, 4, 13, [6, 26, 46]],
+    [346, 28, 6, 15, 2, 16, [6, 28, 50]],
+    [404, 24, 3, 12, 8, 13, [6, 30, 54]],
+    [466, 28, 7, 14, 4, 15, [6, 32, 58]],
+    [532, 22, 12, 11, 4, 12, [6, 34, 62]],
+    [581, 24, 11, 12, 5, 13, [6, 26, 46, 66]],
+    [655, 24, 11, 12, 7, 13, [6, 26, 48, 70]],
+    [733, 30, 3, 15, 13, 16, [6, 26, 50, 74]],
+    [815, 28, 2, 14, 17, 15, [6, 30, 54, 78]],
+    [901, 28, 2, 14, 19, 15, [6, 30, 56, 82]],
+  ];
+
+  const VERSIONS = ecLevel === 'H' ? VERSIONS_H : VERSIONS_M;
 
   let ver = 1;
   for (let v = 1; v < VERSIONS.length; v++) {
@@ -468,8 +492,8 @@ export function createQrMatrix(text: string): number[][] | null {
   for (let fi = 0; fi < finalCw.length; fi++) {
     for (let fb = 7; fb >= 0; fb--) allBits.push((finalCw[fi] >>> fb) & 1);
   }
-  const REM = [0, 0, 7, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 3];
-  for (let rr = 0; rr < REM[ver]; rr++) allBits.push(0);
+  const REM = [0, 0, 7, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3];
+  for (let rr = 0; rr < (REM[ver] || 0); rr++) allBits.push(0);
 
   const mat: number[][] = [];
   const isFn: boolean[][] = [];
@@ -569,7 +593,8 @@ export function createQrMatrix(text: string): number[][] | null {
         if (flip) m[mr][mc] ^= 1;
       }
     }
-    const fmtData = maskId;
+    const eccBits = ecLevel === 'H' ? 2 : 0;
+    const fmtData = (eccBits << 3) | maskId;
     let rem = fmtData << 10;
     for (let i = 4; i >= 0; i--) {
       if ((rem >>> (i + 10)) & 1) rem ^= 0x537 << i;
@@ -651,17 +676,42 @@ export function createQrMatrix(text: string): number[][] | null {
   return best;
 }
 
-export function generateQrPngDataUrl(text: string, pxSize = 240): string {
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+export function generateQrPngDataUrl(text: string, pxSize = 240, centerLabel = ''): string {
   if (typeof document === 'undefined') return '';
   try {
     const clean = String(text || '').trim();
     if (!clean) return '';
-    const mat = createQrMatrix(clean);
+    const label = String(centerLabel || '').trim();
+    const ecLevel: 'M' | 'H' = label ? 'H' : 'M';
+    const mat = createQrMatrix(clean, ecLevel);
     if (!mat || !mat.length) return '';
     const n = mat.length;
     const margin = 4;
     const totalMod = n + margin * 2;
-    const scale = Math.max(2, Math.floor(pxSize / totalMod));
+    const targetPx = label ? Math.max(320, pxSize) : pxSize;
+    const scale = Math.max(label ? 3 : 2, Math.floor(targetPx / totalMod));
     const canvas = document.createElement('canvas');
     canvas.width = totalMod * scale;
     canvas.height = totalMod * scale;
@@ -677,6 +727,35 @@ export function generateQrPngDataUrl(text: string, pxSize = 240): string {
         }
       }
     }
+
+    if (label) {
+      const innerPx = n * scale;
+      const boxW = Math.max(Math.round(innerPx * 0.25), Math.round(scale * 9));
+      const boxH = Math.max(Math.round(innerPx * 0.16), Math.round(scale * 5.5));
+      const bx = (canvas.width - boxW) / 2;
+      const by = (canvas.height - boxH) / 2;
+      const radius = Math.max(4, Math.round(boxH * 0.28));
+      const halo = Math.max(2, Math.round(scale * 0.75));
+
+      ctx.fillStyle = '#ffffff';
+      traceRoundedRect(ctx, bx - halo, by - halo, boxW + halo * 2, boxH + halo * 2, radius + halo);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(2, Math.round(scale * 0.45));
+      traceRoundedRect(ctx, bx, by, boxW, boxH, radius);
+      ctx.fill();
+      ctx.stroke();
+
+      const fontSize = Math.max(11, Math.round(boxH * 0.62));
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `900 ${fontSize}px 'Cairo', 'IBM Plex Mono', system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 1, boxW - 6);
+    }
+
     return canvas.toDataURL('image/png');
   } catch {
     return '';

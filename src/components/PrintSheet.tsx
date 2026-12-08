@@ -27,13 +27,12 @@ export const UnifiedPrintHeader: React.FC<{
   }, [brand.hotelMapUrl, brand.hotelLocationQr]);
 
   const barcodeSrc = useMemo(() => {
-    const saved = String(brand.hotelBarcode || '').trim();
-    if (saved) return saved;
     const webUrl = String(brand.appWebUrl || '').trim();
     if (webUrl && isSafeHttpUrl(webUrl)) {
-      return generateQrPngDataUrl(webUrl, 160);
+      const qr = generateQrPngDataUrl(webUrl, 320, 'rTm');
+      if (qr) return qr;
     }
-    return '';
+    return String(brand.hotelBarcode || '').trim();
   }, [brand.hotelBarcode, brand.appWebUrl]);
 
   if (logoOnly) {
