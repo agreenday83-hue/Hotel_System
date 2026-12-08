@@ -975,7 +975,7 @@ export default function App() {
           {/* Staff & Admin Room Dashboard (1:1 Index.html #dashboardView) */}
           {view === 'dashboard' && appState && currentUser && (
             <div className="max-w-7xl mx-auto px-3 sm:px-5 space-y-4">
-            {/* Control Panel */}
+              {/* Control Panel */}
               <div className="rooms-control-panel">
                 <div className="rooms-panel-top flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -999,21 +999,6 @@ export default function App() {
                       </button>
                     </div>
                   )}
-                </div>
-                  <div className="flex justify-between items-center gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {currentUser.role === 'ADMIN' && (
-                        <button
-                          type="button"
-                          onClick={() => setView('admin')}
-                          className="modern-ctrl-btn btn-modern-admin-back px-4 min-h-[46px] text-sm"
-                        >
-                          <Settings className="w-4 h-4" />
-                          <span>{t.dashAdminBtn}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
 
                 {/* 3 Category Boxes matching Index.html */}
@@ -1400,8 +1385,6 @@ export default function App() {
           {view === 'admin' && appState && currentUser?.role === 'ADMIN' && (
             <AdminConsole
               appState={appState}
-              theme={theme}
-              onThemeChange={setTheme}
               onStateUpdated={handleStateUpdated}
               onGoToDashboard={() => setView('dashboard')}
               onPrint={handleTriggerPrint}
@@ -1461,123 +1444,123 @@ export default function App() {
           </nav>
         )}
 
-      {/* Room Detail Modal */}
-      {selectedRoom && appState && (
-        <RoomDetailModal
-          room={selectedRoom}
-          allRooms={appState.rooms}
-          knownGuests={appState.knownGuests || []}
-          employees={appState.employees}
-          currentUser={currentUser}
-          brand={brand}
-          onClose={() => setSelectedRoom(null)}
-          onStateUpdated={handleStateUpdated}
-          onCaptureUndo={(snapshotRoom, label) =>
-            setUndoItem({
-              payload: {
-                type: 'room_snapshot',
-                roomSnapshot: {
-                  rowIndex: snapshotRoom.rowIndex,
-                  room: JSON.parse(JSON.stringify(snapshotRoom)),
+        {/* Room Detail Modal */}
+        {selectedRoom && appState && (
+          <RoomDetailModal
+            room={selectedRoom}
+            allRooms={appState.rooms}
+            knownGuests={appState.knownGuests || []}
+            employees={appState.employees}
+            currentUser={currentUser}
+            brand={brand}
+            onClose={() => setSelectedRoom(null)}
+            onStateUpdated={handleStateUpdated}
+            onCaptureUndo={(snapshotRoom, label) =>
+              setUndoItem({
+                payload: {
+                  type: 'room_snapshot',
+                  roomSnapshot: {
+                    rowIndex: snapshotRoom.rowIndex,
+                    room: JSON.parse(JSON.stringify(snapshotRoom)),
+                  },
                 },
-              },
-              label,
-            })
-          }
-          onPrint={handleTriggerPrint}
+                label,
+              })
+            }
+            onPrint={handleTriggerPrint}
+            showAlert={showAlert}
+          />
+        )}
+
+        {/* Dashboard Operational Modals */}
+        {appState && currentUser && (
+          <>
+            <TransferGuestModal
+              open={showTransferGuest}
+              rooms={appState.rooms}
+              onClose={() => setShowTransferGuest(false)}
+              onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
+              onStateUpdated={handleStateUpdated}
+              showAlert={showAlert}
+            />
+            <TransferReservationModal
+              open={showTransferRes}
+              rooms={appState.rooms}
+              onClose={() => setShowTransferRes(false)}
+              onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
+              onStateUpdated={handleStateUpdated}
+              showAlert={showAlert}
+            />
+            <GroupCheckoutModal
+              open={showGroupCheckout}
+              rooms={appState.rooms}
+              actorName={currentUser.name}
+              onClose={() => setShowGroupCheckout(false)}
+              onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
+              onStateUpdated={handleStateUpdated}
+              showAlert={showAlert}
+            />
+            <HotelMapModal
+              open={showHotelMap}
+              rooms={appState.rooms}
+              brand={brand}
+              onClose={() => setShowHotelMap(false)}
+              onPrint={handleTriggerPrint}
+            />
+            <CompanyGroupReportModal
+              open={showGroupReport}
+              groupName={companyFilter}
+              rooms={appState.rooms}
+              brand={brand}
+              onClose={() => setShowGroupReport(false)}
+              onPrint={handleTriggerPrint}
+            />
+            <ArchivedGroupsModal
+              open={showArchivedGroups}
+              brand={brand}
+              onClose={() => setShowArchivedGroups(false)}
+              onPrint={handleTriggerPrint}
+              showAlert={showAlert}
+            />
+          </>
+        )}
+
+        {/* Developer License & Android Modal */}
+        <DeveloperModal
+          open={showDevModal}
+          hotelName={appState?.hotelName || publicState?.hotelName}
+          onClose={() => setShowDevModal(false)}
+          onLicenseUpdated={() => {
+            if (currentUser && appState && view !== 'expired') {
+              api
+                .getState()
+                .then((next) => {
+                  if (next.isExpired) {
+                    setExpiredMessage(next.message ? trError(next.message) : t.expiredDefaultMsg);
+                    setView('expired');
+                  } else {
+                    handleStateUpdated(next);
+                  }
+                })
+                .catch(() => loadBootstrap());
+            } else {
+              loadBootstrap();
+            }
+          }}
+          onStateUpdated={handleStateUpdated}
           showAlert={showAlert}
         />
-      )}
 
-      {/* Dashboard Operational Modals */}
-      {appState && currentUser && (
-        <>
-          <TransferGuestModal
-            open={showTransferGuest}
-            rooms={appState.rooms}
-            onClose={() => setShowTransferGuest(false)}
-            onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
-            onStateUpdated={handleStateUpdated}
-            showAlert={showAlert}
-          />
-          <TransferReservationModal
-            open={showTransferRes}
-            rooms={appState.rooms}
-            onClose={() => setShowTransferRes(false)}
-            onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
-            onStateUpdated={handleStateUpdated}
-            showAlert={showAlert}
-          />
-          <GroupCheckoutModal
-            open={showGroupCheckout}
-            rooms={appState.rooms}
-            actorName={currentUser.name}
-            onClose={() => setShowGroupCheckout(false)}
-            onCaptureUndo={(payload, label) => setUndoItem({ payload, label })}
-            onStateUpdated={handleStateUpdated}
-            showAlert={showAlert}
-          />
-          <HotelMapModal
-            open={showHotelMap}
-            rooms={appState.rooms}
-            brand={brand}
-            onClose={() => setShowHotelMap(false)}
-            onPrint={handleTriggerPrint}
-          />
-          <CompanyGroupReportModal
-            open={showGroupReport}
-            groupName={companyFilter}
-            rooms={appState.rooms}
-            brand={brand}
-            onClose={() => setShowGroupReport(false)}
-            onPrint={handleTriggerPrint}
-          />
-          <ArchivedGroupsModal
-            open={showArchivedGroups}
-            brand={brand}
-            onClose={() => setShowArchivedGroups(false)}
-            onPrint={handleTriggerPrint}
-            showAlert={showAlert}
-          />
-        </>
-      )}
-
-      {/* Developer License & Android Modal */}
-      <DeveloperModal
-        open={showDevModal}
-        hotelName={appState?.hotelName || publicState?.hotelName}
-        onClose={() => setShowDevModal(false)}
-        onLicenseUpdated={() => {
-          if (currentUser && appState && view !== 'expired') {
-            api
-              .getState()
-              .then((next) => {
-                if (next.isExpired) {
-                  setExpiredMessage(next.message ? trError(next.message) : t.expiredDefaultMsg);
-                  setView('expired');
-                } else {
-                  handleStateUpdated(next);
-                }
-              })
-              .catch(() => loadBootstrap());
-          } else {
-            loadBootstrap();
-          }
-        }}
-        onStateUpdated={handleStateUpdated}
-        showAlert={showAlert}
-      />
-
-      {/* Offline Toast & Global Alert */}
-      <OfflineIndicator />
-      <AlertModal
-        alert={alert}
-        onDismiss={() => {
-          const cb = alert.onClose;
-          setAlert((prev) => ({ ...prev, open: false, onClose: undefined }));
-          if (cb) cb();
-        }}
-      />
+        {/* Offline Toast & Global Alert */}
+        <OfflineIndicator />
+        <AlertModal
+          alert={alert}
+          onDismiss={() => {
+            const cb = alert.onClose;
+            setAlert((prev) => ({ ...prev, open: false, onClose: undefined }));
+            if (cb) cb();
+          }}
+        />
       </div>
 
       {/* A4 Direct Print Sheet */}
