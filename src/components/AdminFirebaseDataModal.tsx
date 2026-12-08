@@ -214,31 +214,11 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
           </button>
         </div>
 
-        {/* Firebase Info & Actions Bar */}
+        {/* Info & Actions Bar (Employees only) */}
         <div className="px-4 sm:px-5 py-3 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            {data?.projectId && (
-              <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                {t.auditProjectLabel} <span dir="ltr">{data.projectId}</span>
-              </span>
-            )}
-            {data?.hotelId && (
-              <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                {t.auditHotelIdLabel} <span dir="ltr">{data.hotelId}</span>
-              </span>
-            )}
-            {data?.ownerEmail && (
-              <span className="font-mono-nums text-[var(--theme-text-muted)]" dir="ltr">
-                {data.ownerEmail}
-              </span>
-            )}
-            {data?.licenseExpiryDate && (
-              <span className="font-mono-nums font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]">
-                {t.auditExpiryLabel} <span dir="ltr">{data.licenseExpiryDate}</span>
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 font-bold text-[var(--theme-text-muted)]">
-              <Users className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)] text-[var(--theme-text-main)]">
+              <Users className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
               <span>{t.auditEmployeesLabel} {data?.employees.length ?? 0}</span>
             </span>
           </div>
