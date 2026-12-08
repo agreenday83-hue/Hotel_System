@@ -988,16 +988,14 @@ export default function App() {
                     )}
                   </div>
                   {currentUser.role === 'ADMIN' && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => setView('admin')}
-                        className="modern-ctrl-btn btn-modern-admin-back px-4 min-h-[46px] text-sm whitespace-nowrap"
-                      >
-                        <Settings className="w-4 h-4" />
-                        <span>{t.dashAdminBtn}</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setView('admin')}
+                      className="modern-ctrl-btn btn-modern-admin-back px-4 min-h-[46px] text-sm whitespace-nowrap"
+                    >
+                      <Settings className="w-4 h-4" />
+                      <span>{t.dashAdminBtn}</span>
+                    </button>
                   )}
                 </div>
 
