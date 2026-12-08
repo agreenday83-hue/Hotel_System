@@ -294,6 +294,53 @@ export const LanguageSwitcherButton: React.FC = () => {
   );
 };
 
+export const DocumentLangSelector: React.FC<{
+  value: import('../lib/i18n').AppLanguage;
+  onChange: (lang: import('../lib/i18n').AppLanguage) => void;
+  compact?: boolean;
+}> = ({ value, onChange, compact = false }) => {
+  const { t } = useI18n();
+  return (
+    <div
+      className={`rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface-subtle)] ${
+        compact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+      } flex flex-wrap items-center justify-between gap-2 text-xs`}
+    >
+      <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--theme-text-muted)] shrink-0">
+        <Languages className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
+        <span>{t.docLangLabel}</span>
+      </span>
+      <div className="grid grid-cols-4 gap-1 flex-1 min-w-[200px] sm:flex-initial">
+        {LANGUAGE_OPTIONS.map((opt) => {
+          const active = value === opt.id;
+          const shortTitle =
+            opt.id === 'ar'
+              ? 'عربي'
+              : opt.id === 'en'
+                ? 'English'
+                : opt.id === 'ckb'
+                  ? 'سۆرانی'
+                  : 'بادینی';
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap ${
+                active
+                  ? 'btn-grad-primary text-white shadow-xs'
+                  : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/60'
+              }`}
+            >
+              {shortTitle}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 export const ThemeSwitcherButton: React.FC<{
   theme: ColorTheme;
   onChange: (t: ColorTheme) => void;

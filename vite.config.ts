@@ -17,7 +17,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'rTm لإدارة الفنادق',
           short_name: 'rTm',
-          description: 'نظام متكامل لإدارة الفنادق والغرف والحجوزات والفواتير متوافق مع Google Play.',
+          description: 'نظام متكامل لإدارة الفنادق والغرف والحجوزات والفواتير.',
           theme_color: '#0f172a',
           background_color: '#0f172a',
           display: 'standalone',

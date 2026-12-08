@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, setAuthToken } from '../lib/api';
-import { useI18n } from '../lib/i18n';
+import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
 import {
   captureElementToPngAndShare,
   fileToBase64,
@@ -41,7 +41,12 @@ import type {
 } from '../types';
 import { AdminFirebaseDataModal } from './AdminFirebaseDataModal';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
-import { HotelLogo, ProgramIconImg, ThemeSwitcherButton } from './ShellComponents';
+import {
+  DocumentLangSelector,
+  HotelLogo,
+  ProgramIconImg,
+  ThemeSwitcherButton,
+} from './ShellComponents';
 
 interface Props {
   appState: AppStateResponse;
@@ -83,9 +88,16 @@ export const AdminConsole: React.FC<Props> = ({
   onPrint,
   showAlert,
 }) => {
-  const { t, tf, dir, trStatus, trType, trPayment, trError } = useI18n();
+  const { t, tf, lang, trStatus, trType, trPayment, trError } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang);
   const [busy, setBusy] = useState(false);
   const [showFirebaseData, setShowFirebaseData] = useState(false);
+
+  useEffect(() => {
+    setDocLang(lang);
+  }, [lang]);
+
+  const docI18n = getI18nForLang(docLang);
 
   // Employees & Admin credentials
   const [empName, setEmpName] = useState('');
@@ -842,6 +854,7 @@ export const AdminConsole: React.FC<Props> = ({
                         onClick={() =>
                           onPrint({
                             kind: 'checkout_report',
+                            lang: docLang,
                             brand,
                             fromDate: repFrom,
                             toDate: repTo,
@@ -875,6 +888,10 @@ export const AdminConsole: React.FC<Props> = ({
                     </>
                   )}
                 </div>
+
+                {reportData && (
+                  <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
+                )}
 
                 {reportData && (
                   <>
@@ -938,11 +955,12 @@ export const AdminConsole: React.FC<Props> = ({
 
                     {/* Off-screen PNG capture for Revenue Report */}
                     <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-                      <div ref={reportCaptureRef} dir={dir} className="report-capture-card">
+                      <div ref={reportCaptureRef} dir={docI18n.dir} className="report-capture-card">
                         <UnifiedPrintHeader
+                          lang={docLang}
                           brand={brand}
-                          title={t.printCheckoutHeader}
-                          subtitle={tf('printPeriodLine', { from: repFrom, to: repTo })}
+                          title={docI18n.t.printCheckoutHeader}
+                          subtitle={docI18n.tf('printPeriodLine', { from: repFrom, to: repTo })}
                           compact
                         />
                         {reportData.paymentSummary && (
@@ -952,9 +970,10 @@ export const AdminConsole: React.FC<Props> = ({
                                 key={k}
                                 className="border border-slate-300 rounded-lg p-1.5 bg-slate-50"
                               >
-                                <div className="font-bold text-slate-600">{trPayment(k)}</div>
+                                <div className="font-bold text-slate-600">{docI18n.trPayment(k)}</div>
                                 <div className="font-extrabold tabular-nums">
-                                  {(reportData.paymentSummary?.[k] || 0).toLocaleString()} {t.currencyIqd}
+                                  {(reportData.paymentSummary?.[k] || 0).toLocaleString()}{' '}
+                                  {docI18n.t.currencyIqd}
                                 </div>
                               </div>
                             ))}
@@ -963,9 +982,15 @@ export const AdminConsole: React.FC<Props> = ({
                         <table className="w-full border-collapse text-xs text-center">
                           <thead>
                             <tr className="bg-slate-900 text-white">
-                              <th className="p-2 border border-slate-900">{t.adminColRoomShort}</th>
-                              <th className="p-2 border border-slate-900">{t.adminColOccShort}</th>
-                              <th className="p-2 border border-slate-900">{t.adminColAmtShort}</th>
+                              <th className="p-2 border border-slate-900">
+                                {docI18n.t.adminColRoomShort}
+                              </th>
+                              <th className="p-2 border border-slate-900">
+                                {docI18n.t.adminColOccShort}
+                              </th>
+                              <th className="p-2 border border-slate-900">
+                                {docI18n.t.adminColAmtShort}
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
@@ -976,19 +1001,21 @@ export const AdminConsole: React.FC<Props> = ({
                                   {row.count}
                                 </td>
                                 <td className="p-2 border border-slate-300 tabular-nums">
-                                  {row.totalAmount.toLocaleString()} {t.currencyDinar}
+                                  {row.totalAmount.toLocaleString()} {docI18n.t.currencyDinar}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                           <tfoot>
                             <tr className="bg-slate-200 font-extrabold">
-                              <td className="p-2 border border-slate-400">{t.adminTotalShort}</td>
+                              <td className="p-2 border border-slate-400">
+                                {docI18n.t.adminTotalShort}
+                              </td>
                               <td className="p-2 border border-slate-400 tabular-nums">
                                 {reportData.grandTotalCount}
                               </td>
                               <td className="p-2 border border-slate-400 tabular-nums">
-                                {reportData.grandTotalAmount.toLocaleString()} {t.currencyDinar}
+                                {reportData.grandTotalAmount.toLocaleString()} {docI18n.t.currencyDinar}
                               </td>
                             </tr>
                           </tfoot>

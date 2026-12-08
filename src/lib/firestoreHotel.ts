@@ -3295,7 +3295,7 @@ export const firestoreApi = {
       expiryDate: priv.licenseExpiryDate,
       isActive: lic.active,
       playConfig: priv.playConfig,
-      message: 'تم التحقق بنجاح. يمكنك تعديل فترة التشغيل وإعدادات Google Play.',
+      message: 'تم التحقق بنجاح. يمكنك تعديل فترة التشغيل.',
     };
   },
 

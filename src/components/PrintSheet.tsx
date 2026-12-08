@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { useI18n } from '../lib/i18n';
+import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
 import {
   collectHotelUniquePhones,
   generateQrPngDataUrl,
@@ -16,8 +16,10 @@ export const UnifiedPrintHeader: React.FC<{
   serial?: string;
   compact?: boolean;
   logoOnly?: boolean;
-}> = ({ brand, title, subtitle, serial, compact, logoOnly = false }) => {
-  const { dir, t } = useI18n();
+  lang?: AppLanguage;
+}> = ({ brand, title, subtitle, serial, compact, logoOnly = false, lang }) => {
+  const { lang: appLang } = useI18n();
+  const { dir, t } = getI18nForLang(lang || appLang);
   const phones = collectHotelUniquePhones(brand);
   const locationQrSrc = useMemo(() => {
     const mapUrl = String(brand.hotelMapUrl || '').trim();
@@ -163,6 +165,7 @@ export const UnifiedPrintHeader: React.FC<{
 export type PrintPayload =
   | {
       kind: 'invoice';
+      lang?: AppLanguage;
       brand: HotelBrandInfo;
       title: string;
       serial: string;
@@ -171,6 +174,7 @@ export type PrintPayload =
     }
   | {
       kind: 'payment_receipt';
+      lang?: AppLanguage;
       brand: HotelBrandInfo;
       title?: string;
       serial: string;
@@ -179,6 +183,7 @@ export type PrintPayload =
     }
   | {
       kind: 'hotel_map';
+      lang?: AppLanguage;
       brand: HotelBrandInfo;
       dateStr: string;
       stats: {
@@ -200,6 +205,7 @@ export type PrintPayload =
     }
   | {
       kind: 'group_report';
+      lang?: AppLanguage;
       brand: HotelBrandInfo;
       groupName: string;
       dateStr: string;
@@ -221,6 +227,7 @@ export type PrintPayload =
     }
   | {
       kind: 'checkout_report';
+      lang?: AppLanguage;
       brand: HotelBrandInfo;
       fromDate: string;
       toDate: string;
@@ -233,8 +240,11 @@ export type PrintPayload =
     };
 
 export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload }) => {
-  const { dir, t, tf, trPayment, trStatus, trType } = useI18n();
+  const { lang: appLang } = useI18n();
   if (!payload) return null;
+
+  const activeLang = payload.lang || appLang;
+  const { dir, t, tf, trPayment, trStatus, trType } = getI18nForLang(activeLang);
 
   return (
     <div id="direct-print-sheet" dir={dir} className="p-4 text-slate-900 bg-white">
@@ -242,6 +252,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div className="max-w-lg mx-auto">
           <UnifiedPrintHeader
             brand={payload.brand}
+            lang={activeLang}
             title={
               payload.kind === 'payment_receipt'
                 ? payload.title || t.printDefaultReceiptTitle
@@ -272,6 +283,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
+            lang={activeLang}
             title={t.printHotelMapTitle}
             subtitle={tf('printDateLabel', { date: payload.dateStr })}
             compact
@@ -339,6 +351,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
+            lang={activeLang}
             title={tf('printGroupReportTitle', { name: payload.groupName })}
             subtitle={tf('printDateLabel', { date: payload.dateStr })}
             compact
@@ -400,6 +413,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
         <div>
           <UnifiedPrintHeader
             brand={payload.brand}
+            lang={activeLang}
             title={t.printCheckoutHeader}
             subtitle={tf('printPeriodLine', { from: payload.fromDate, to: payload.toDate })}
             compact

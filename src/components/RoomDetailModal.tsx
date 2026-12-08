@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { useI18n } from '../lib/i18n';
+import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
 import {
   calcNightsBetweenDates,
   captureStructuredReceiptToPngAndShare,
@@ -36,6 +36,7 @@ import type {
   UserRole,
 } from '../types';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
+import { DocumentLangSelector } from './ShellComponents';
 
 interface Props {
   room: RoomData | null;
@@ -71,7 +72,8 @@ export const RoomDetailModal: React.FC<Props> = ({
   onPrint,
   showAlert,
 }) => {
-  const { t, tf, trStatus, trPayment, trError, dir, dateLocale } = useI18n();
+  const { t, tf, trStatus, trPayment, trError, lang } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang);
   const [companyName, setCompanyName] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -107,6 +109,7 @@ export const RoomDetailModal: React.FC<Props> = ({
   const [authUser, setAuthUser] = useState('__ADMIN__');
   const [authPass, setAuthPass] = useState('');
   const [showAskInvoiceModal, setShowAskInvoiceModal] = useState(false);
+  const [showResSendLangModal, setShowResSendLangModal] = useState(false);
   const [pendingResTicket, setPendingResTicket] = useState('');
   const [showPrintChoiceModal, setShowPrintChoiceModal] = useState(false);
   const [pendingCheckoutTicket, setPendingCheckoutTicket] = useState('');
@@ -116,7 +119,12 @@ export const RoomDetailModal: React.FC<Props> = ({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setDocLang(lang);
+  }, [lang]);
+
+  useEffect(() => {
     if (!room) return;
+    setDocLang(lang);
     const comp = room.companyName || '';
     setCompanyName(comp);
     setFromDate(room.fromDate || '');
@@ -156,11 +164,12 @@ export const RoomDetailModal: React.FC<Props> = ({
     setPendingConvertReservation(false);
     setResAutoHint('');
     setShowReceiptModal(false);
+    setShowResSendLangModal(false);
 
     if (currentUser) {
       setAuthUser(currentUser.role === 'ADMIN' ? '__ADMIN__' : currentUser.name);
     }
-  }, [room, currentUser]);
+  }, [room, currentUser, lang]);
 
   if (!room) return null;
 
@@ -515,9 +524,11 @@ export const RoomDetailModal: React.FC<Props> = ({
         onStateUpdated(next);
         onClose();
       } else if (action === 'settle_checkout') {
+        setDocLang(lang);
         setPendingCheckoutTicket(ticket);
         setShowPrintChoiceModal(true);
       } else if (action === 'reservation') {
+        setDocLang(lang);
         setPendingResTicket(ticket);
         setShowAskInvoiceModal(true);
       }
@@ -532,35 +543,42 @@ export const RoomDetailModal: React.FC<Props> = ({
     }
   };
 
+  const docI18n = getI18nForLang(docLang);
+
   const reservationNoticeRows: Array<{ label: string; value: string }> = [
-    { label: t.adminColRoomNumber, value: room.number },
-    { label: t.rmCustomerNameLabel, value: resCustomerName.trim() || '-' },
-    { label: t.rmMobileLabel, value: resPhone.trim() || '-' },
-    { label: t.rmFromDateLabel, value: resFromDate || '-' },
-    { label: t.rmToDateLabel, value: resToDate || '-' },
-    { label: t.rmNightsLabel, value: String(resNights) },
-    { label: t.rmNightPriceLabel, value: `${resPriceNum.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.adminTotalShort, value: `${resTotal.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmDepositLabel, value: `${resDepositNum.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmRemainingLabel, value: `${resRemaining.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmPaymentMethodLabel, value: trPayment(resPaymentMethod) },
+    { label: docI18n.t.adminColRoomNumber, value: room.number },
+    { label: docI18n.t.rmCustomerNameLabel, value: resCustomerName.trim() || '-' },
+    { label: docI18n.t.rmMobileLabel, value: resPhone.trim() || '-' },
+    { label: docI18n.t.rmFromDateLabel, value: resFromDate || '-' },
+    { label: docI18n.t.rmToDateLabel, value: resToDate || '-' },
+    { label: docI18n.t.rmNightsLabel, value: String(resNights) },
+    { label: docI18n.t.rmNightPriceLabel, value: `${resPriceNum.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.adminTotalShort, value: `${resTotal.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmDepositLabel, value: `${resDepositNum.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmRemainingLabel, value: `${resRemaining.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmPaymentMethodLabel, value: docI18n.trPayment(resPaymentMethod) },
   ];
+
+  const handleSendReservationNotice = async () => {
+    const now = new Date();
+    await captureStructuredReceiptToPngAndShare({
+      brand,
+      lang: docLang,
+      title: docI18n.t.rmResNoticeTitle,
+      rows: reservationNoticeRows,
+      footerText: `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
+        docI18n.dateLocale,
+        { hour: '2-digit', minute: '2-digit' }
+      )}`,
+      fileName: `invoice-room-${room.number}.png`,
+      whatsappPhone: resPhone,
+    });
+  };
 
   const handleFinalizeReservation = async (sendInvoice: boolean) => {
     setShowAskInvoiceModal(false);
     if (sendInvoice) {
-      const now = new Date();
-      await captureStructuredReceiptToPngAndShare({
-        brand,
-        title: t.rmResNoticeTitle,
-        rows: reservationNoticeRows,
-        footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(dateLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`,
-        fileName: `invoice-room-${room.number}.png`,
-        whatsappPhone: resPhone,
-      });
+      await handleSendReservationNotice();
     }
     setBusy(true);
     try {
@@ -593,54 +611,58 @@ export const RoomDetailModal: React.FC<Props> = ({
     if (shouldPrint) {
       const now = new Date();
       const rows: Array<{ label: string; value: string }> = [
-        { label: t.adminColRoomNumber, value: room.number },
-        { label: t.rmGuestNameLabel, value: guestName.trim() || '-' },
-        { label: t.rmCompanyGroupLabel, value: companyName.trim() || '-' },
-        { label: t.rmMobileLabel, value: phone.trim() || '-' },
-        { label: t.rmArrivalLabel, value: fromDate || '-' },
-        { label: t.rmDepartureLabel, value: toDate || '-' },
-        { label: t.printNightsCol.replace(':', ''), value: String(nights) },
+        { label: docI18n.t.adminColRoomNumber, value: room.number },
+        { label: docI18n.t.rmGuestNameLabel, value: guestName.trim() || '-' },
+        { label: docI18n.t.rmCompanyGroupLabel, value: companyName.trim() || '-' },
+        { label: docI18n.t.rmMobileLabel, value: phone.trim() || '-' },
+        { label: docI18n.t.rmArrivalLabel, value: fromDate || '-' },
+        { label: docI18n.t.rmDepartureLabel, value: toDate || '-' },
+        { label: docI18n.t.printNightsCol.replace(':', ''), value: String(nights) },
         {
-          label: isCompanyLocked ? t.rmGroupNightRateLabel : t.rmNightPriceLabel,
+          label: isCompanyLocked ? docI18n.t.rmGroupNightRateLabel : docI18n.t.rmNightPriceLabel,
           value:
             isCompanyLocked && pricing.nightlyRate <= 0
-              ? t.rmCompanyAccountLabel
-              : `${pricing.nightlyRate.toLocaleString()} ${t.currencyDinar}`,
+              ? docI18n.t.rmCompanyAccountLabel
+              : `${pricing.nightlyRate.toLocaleString()} ${docI18n.t.currencyDinar}`,
         },
       ];
       if (!isCompanyLocked && pricing.discountAmount > 0) {
         rows.push({
-          label: `${t.rmDiscountLabel} (${pricing.discountPercent}%)`,
-          value: `- ${pricing.discountAmount.toLocaleString()} ${t.currencyDinar}`,
+          label: `${docI18n.t.rmDiscountLabel} (${pricing.discountPercent}%)`,
+          value: `- ${pricing.discountAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
         });
       }
       rows.push(
         {
-          label: t.rmNetTotalLabel,
+          label: docI18n.t.rmNetTotalLabel,
           value:
             isCompanyLocked && pricing.finalTotal <= 0
-              ? t.rmCompanyAccountLabel
-              : `${pricing.finalTotal.toLocaleString()} ${t.currencyDinar}`,
+              ? docI18n.t.rmCompanyAccountLabel
+              : `${pricing.finalTotal.toLocaleString()} ${docI18n.t.currencyDinar}`,
         },
         {
-          label: t.rmRemainingLabel,
-          value: isCompanyLocked ? t.rmCompanyAccountLabel : `0 ${t.currencyDinar}`,
+          label: docI18n.t.rmRemainingLabel,
+          value: isCompanyLocked ? docI18n.t.rmCompanyAccountLabel : `0 ${docI18n.t.currencyDinar}`,
         },
         {
-          label: t.rmPaymentMethodLabel,
-          value: trPayment(isCompanyLocked ? 'كروب / شركة' : paymentMethod),
+          label: docI18n.t.rmPaymentMethodLabel,
+          value: docI18n.trPayment(isCompanyLocked ? 'كروب / شركة' : paymentMethod),
         }
       );
 
       onPrint({
         kind: 'invoice',
+        lang: docLang,
         brand,
-        title: t.rmCheckoutNoticeTitle,
+        title: docI18n.t.rmCheckoutNoticeTitle,
         serial: getNextInvoiceSerialNumber(),
-        printedAt: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(dateLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`,
+        printedAt: `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
+          docI18n.dateLocale,
+          {
+            hour: '2-digit',
+            minute: '2-digit',
+          }
+        )}`,
         rows,
       });
     }
@@ -684,22 +706,23 @@ export const RoomDetailModal: React.FC<Props> = ({
   };
 
   const openPaymentReceipt = () => {
+    setDocLang(lang);
     setReceiptSerial(getNextInvoiceSerialNumber());
     setShowReceiptModal(true);
   };
 
   const receiptRows: Array<{ label: string; value: string }> = [
-    { label: t.adminColRoomNumber, value: room.number },
-    { label: t.rmGuestNameLabel, value: guestName.trim() || '-' },
-    { label: t.rmMobileLabel, value: phone.trim() || '-' },
-    { label: t.rmFromDateLabel, value: fromDate || '-' },
-    { label: t.rmToDateLabel, value: toDate || '-' },
-    { label: t.rmNightsLabel, value: String(nights) },
-    { label: t.rmTotalDueShort, value: `${pricing.finalTotal.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmPaidAmountLabel, value: `${pricing.paidAmount.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmRemainingAmountLabel, value: `${pricing.remainingAmount.toLocaleString()} ${t.currencyDinar}` },
-    { label: t.rmPaymentMethodLabel, value: trPayment(paymentMethod) },
-    { label: t.rmRecipientLabel, value: currentUser?.name || '-' },
+    { label: docI18n.t.adminColRoomNumber, value: room.number },
+    { label: docI18n.t.rmGuestNameLabel, value: guestName.trim() || '-' },
+    { label: docI18n.t.rmMobileLabel, value: phone.trim() || '-' },
+    { label: docI18n.t.rmFromDateLabel, value: fromDate || '-' },
+    { label: docI18n.t.rmToDateLabel, value: toDate || '-' },
+    { label: docI18n.t.rmNightsLabel, value: String(nights) },
+    { label: docI18n.t.rmTotalDueShort, value: `${pricing.finalTotal.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmPaidAmountLabel, value: `${pricing.paidAmount.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmRemainingAmountLabel, value: `${pricing.remainingAmount.toLocaleString()} ${docI18n.t.currencyDinar}` },
+    { label: docI18n.t.rmPaymentMethodLabel, value: docI18n.trPayment(paymentMethod) },
+    { label: docI18n.t.rmRecipientLabel, value: currentUser?.name || '-' },
   ];
 
   const headerStatusText = trStatus(
@@ -1232,18 +1255,8 @@ export const RoomDetailModal: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const now = new Date();
-                          captureStructuredReceiptToPngAndShare({
-                            brand,
-                            title: t.rmResNoticeTitle,
-                            rows: reservationNoticeRows,
-                            footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
-                              dateLocale,
-                              { hour: '2-digit', minute: '2-digit' }
-                            )}`,
-                            fileName: `invoice-room-${room.number}.png`,
-                            whatsappPhone: resPhone,
-                          });
+                          setDocLang(lang);
+                          setShowResSendLangModal(true);
                         }}
                         className="btn-grad-success px-3.5 py-2.5 text-xs min-h-[42px]"
                       >
@@ -1298,11 +1311,16 @@ export const RoomDetailModal: React.FC<Props> = ({
               </button>
             </div>
 
+            <div className="px-4 pt-3">
+              <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
+            </div>
+
             <div className="p-4 overflow-y-auto">
-              <div dir={dir} className="invoice-capture-card">
+              <div dir={docI18n.dir} className="invoice-capture-card">
                 <UnifiedPrintHeader
+                  lang={docLang}
                   brand={brand}
-                  title={t.rmReceiptModalTitle}
+                  title={docI18n.t.rmReceiptModalTitle}
                   serial={receiptSerial}
                   compact
                   logoOnly
@@ -1318,8 +1336,11 @@ export const RoomDetailModal: React.FC<Props> = ({
                   ))}
                 </div>
                 <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500">
-                  {new Date().toLocaleDateString(dateLocale)} -{' '}
-                  {new Date().toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
+                  {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
+                  {new Date().toLocaleTimeString(docI18n.dateLocale, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
                 </div>
               </div>
             </div>
@@ -1338,11 +1359,12 @@ export const RoomDetailModal: React.FC<Props> = ({
                   const now = new Date();
                   captureStructuredReceiptToPngAndShare({
                     brand,
-                    title: t.rmReceiptModalTitle,
+                    lang: docLang,
+                    title: docI18n.t.rmReceiptModalTitle,
                     serial: receiptSerial,
                     rows: receiptRows,
-                    footerText: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
-                      dateLocale,
+                    footerText: `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
+                      docI18n.dateLocale,
                       { hour: '2-digit', minute: '2-digit' }
                     )}`,
                     fileName: `receipt-room-${room.number}.png`,
@@ -1361,11 +1383,12 @@ export const RoomDetailModal: React.FC<Props> = ({
                   setShowReceiptModal(false);
                   onPrint({
                     kind: 'payment_receipt',
+                    lang: docLang,
                     brand,
-                    title: t.rmReceiptModalTitle,
+                    title: docI18n.t.rmReceiptModalTitle,
                     serial: receiptSerial,
-                    printedAt: `${now.toLocaleDateString(dateLocale)} - ${now.toLocaleTimeString(
-                      dateLocale,
+                    printedAt: `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
+                      docI18n.dateLocale,
                       { hour: '2-digit', minute: '2-digit' }
                     )}`,
                     rows: receiptRows,
@@ -1482,6 +1505,43 @@ export const RoomDetailModal: React.FC<Props> = ({
         </div>
       )}
 
+      {/* Send Existing Reservation Invoice Language Modal */}
+      {showResSendLangModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          onClick={() => setShowResSendLangModal(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Send className="w-9 h-9 text-emerald-600 mx-auto" />
+            <h4 className="font-extrabold text-base">{t.docLangSendTitle}</h4>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} />
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowResSendLangModal(false)}
+                className="btn-grad-secondary min-h-[42px] text-xs"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowResSendLangModal(false);
+                  await handleSendReservationNotice();
+                }}
+                className="btn-grad-success min-h-[42px] text-xs"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{t.docLangSendBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Ask Send Reservation Invoice */}
       {showAskInvoiceModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
@@ -1491,6 +1551,7 @@ export const RoomDetailModal: React.FC<Props> = ({
             <p className="text-xs text-[var(--theme-text-muted)]">
               {t.rmAskResInvoiceDesc}
             </p>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -1520,6 +1581,7 @@ export const RoomDetailModal: React.FC<Props> = ({
             <p className="text-xs text-[var(--theme-text-muted)]">
               {t.rmCheckoutChoiceDesc}
             </p>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"

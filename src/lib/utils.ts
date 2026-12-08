@@ -1054,6 +1054,7 @@ export interface StructuredReceiptPngOptions {
   subtitle?: string;
   rows: Array<{ label: string; value: string }>;
   footerText?: string;
+  lang?: import('./i18n').AppLanguage;
 }
 
 export async function renderStructuredReceiptToPngBlob(
@@ -1084,7 +1085,7 @@ export async function renderStructuredReceiptToPngBlob(
   const fontCairo = '"Cairo", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
   const fontMono = '"IBM Plex Mono", "Cairo", monospace';
 
-  const lang = getSavedLanguage();
+  const lang = opts.lang || getSavedLanguage();
   const meta = getLanguageMeta(lang);
   const dict = TRANSLATIONS[lang];
 

@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { useI18n } from '../lib/i18n';
+import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
 import {
   calcNightsBetweenDates,
   captureElementToPngAndShare,
@@ -31,6 +31,7 @@ import type {
   UndoSnapshotPayload,
 } from '../types';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
+import { DocumentLangSelector } from './ShellComponents';
 
 /* 1. Transfer Occupied Guest Modal */
 export const TransferGuestModal: React.FC<{
@@ -559,9 +560,17 @@ export const HotelMapModal: React.FC<{
   onClose: () => void;
   onPrint: (payload: PrintPayload) => void;
 }> = ({ open, rooms, brand, onClose, onPrint }) => {
-  const { t, tf, trStatus, trType, dir, dateLocale } = useI18n();
+  const { t, tf, trStatus, trType, lang } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) setDocLang(lang);
+  }, [open, lang]);
+
   if (!open) return null;
+
+  const docI18n = getI18nForLang(docLang);
 
   const stats = {
     total: rooms.length,
@@ -623,6 +632,12 @@ export const HotelMapModal: React.FC<{
     if (rm.category === 'maint') return t.statusMaintShort;
     if (rm.category === 'clean') return t.statusCleanShort;
     return trStatus(rm.status);
+  };
+
+  const renderDocTileBadge = (rm: (typeof mappedRooms)[number]) => {
+    if (rm.category === 'maint') return docI18n.t.statusMaintShort;
+    if (rm.category === 'clean') return docI18n.t.statusCleanShort;
+    return docI18n.trStatus(rm.status);
   };
 
   return (
@@ -741,6 +756,7 @@ export const HotelMapModal: React.FC<{
             >
               {t.close}
             </button>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
             <div className="flex gap-2">
               <button
                 type="button"
@@ -761,8 +777,9 @@ export const HotelMapModal: React.FC<{
                 onClick={() =>
                   onPrint({
                     kind: 'hotel_map',
+                    lang: docLang,
                     brand,
-                    dateStr: new Date().toLocaleDateString(dateLocale),
+                    dateStr: new Date().toLocaleDateString(docI18n.dateLocale),
                     stats,
                     rooms: mappedRooms,
                   })
@@ -779,32 +796,35 @@ export const HotelMapModal: React.FC<{
 
       {/* Off-screen PNG capture */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-        <div ref={captureRef} dir={dir} className="report-capture-card">
+        <div ref={captureRef} dir={docI18n.dir} className="report-capture-card">
           <UnifiedPrintHeader
+            lang={docLang}
             brand={brand}
-            title={t.hotelMapCaptureTitle}
-            subtitle={tf('printDateLabel', { date: new Date().toLocaleDateString(dateLocale) })}
+            title={docI18n.t.hotelMapCaptureTitle}
+            subtitle={docI18n.tf('printDateLabel', {
+              date: new Date().toLocaleDateString(docI18n.dateLocale),
+            })}
             compact
             logoOnly
           />
           <div className="grid grid-cols-6 gap-2 mb-4 text-center text-[11px] font-bold">
             <div className="border border-slate-300 rounded-lg p-2">
-              {t.printStatsTotal} {stats.total}
+              {docI18n.t.printStatsTotal} {stats.total}
             </div>
             <div className="border border-emerald-500 bg-emerald-50 rounded-lg p-2 text-emerald-800">
-              {t.printStatsAvail} {stats.available}
+              {docI18n.t.printStatsAvail} {stats.available}
             </div>
             <div className="border border-rose-500 bg-rose-50 rounded-lg p-2 text-rose-800">
-              {t.printStatsOcc} {stats.occupied}
+              {docI18n.t.printStatsOcc} {stats.occupied}
             </div>
             <div className="border border-amber-500 bg-amber-50 rounded-lg p-2 text-amber-800">
-              {t.printStatsRes} {stats.reserved}
+              {docI18n.t.printStatsRes} {stats.reserved}
             </div>
             <div className="border border-sky-500 bg-sky-50 rounded-lg p-2 text-sky-800">
-              {t.printStatsClean} {stats.cleaning}
+              {docI18n.t.printStatsClean} {stats.cleaning}
             </div>
             <div className="border border-slate-500 bg-slate-100 rounded-lg p-2 text-slate-800">
-              {t.printStatsMaint} {stats.maintenance}
+              {docI18n.t.printStatsMaint} {stats.maintenance}
             </div>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -823,12 +843,12 @@ export const HotelMapModal: React.FC<{
                 <div key={rm.number} className={`rounded-lg border p-2 text-xs ${cls}`}>
                   <div className="flex justify-between font-bold">
                     <span>
-                      {t.publicRoomUnit} {rm.number}
+                      {docI18n.t.publicRoomUnit} {rm.number}
                     </span>
-                    <span>{renderTileBadge(rm)}</span>
+                    <span>{renderDocTileBadge(rm)}</span>
                   </div>
                   <div className="text-[11px] text-slate-600 mt-0.5">
-                    {trType(rm.type)} · {rm.beds}
+                    {docI18n.trType(rm.type)} · {rm.beds}
                   </div>
                 </div>
               );
@@ -849,10 +869,17 @@ export const CompanyGroupReportModal: React.FC<{
   onClose: () => void;
   onPrint: (payload: PrintPayload) => void;
 }> = ({ open, groupName, rooms, brand, onClose, onPrint }) => {
-  const { t, tf, trType, dir, dateLocale } = useI18n();
+  const { t, tf, lang } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) setDocLang(lang);
+  }, [open, lang]);
+
   if (!open || !groupName || groupName === 'ALL') return null;
 
+  const docI18n = getI18nForLang(docLang);
   const groupRooms = rooms.filter((r) => String(r.companyName || '').trim() === groupName);
   let totalGuests = 0;
   let grandTotalAmount = 0;
@@ -878,10 +905,10 @@ export const CompanyGroupReportModal: React.FC<{
   });
 
   const uniq = Array.from(new Set(nightsArr));
-  const durationLabel =
+  const docDurationLabel =
     uniq.length === 1
-      ? `${uniq[0]} ${t.daysSuffix}`
-      : tf('variedDuration', { list: nightsArr.join(' / ') });
+      ? `${uniq[0]} ${docI18n.t.daysSuffix}`
+      : docI18n.tf('variedDuration', { list: nightsArr.join(' / ') });
 
   return (
     <>
@@ -917,6 +944,7 @@ export const CompanyGroupReportModal: React.FC<{
                 ? tf('grpRepMetaTotalSuffix', { total: grandTotalAmount.toLocaleString() })
                 : ''}
             </p>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -924,12 +952,13 @@ export const CompanyGroupReportModal: React.FC<{
                   onClose();
                   onPrint({
                     kind: 'group_report',
+                    lang: docLang,
                     brand,
                     groupName,
-                    dateStr: new Date().toLocaleDateString(dateLocale),
+                    dateStr: new Date().toLocaleDateString(docI18n.dateLocale),
                     rooms: mapped,
                     totalGuests,
-                    durationLabel,
+                    durationLabel: docDurationLabel,
                     grandTotalAmount,
                   });
                 }}
@@ -960,11 +989,14 @@ export const CompanyGroupReportModal: React.FC<{
 
       {/* Off-screen PNG capture */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-        <div ref={captureRef} dir={dir} className="report-capture-card">
+        <div ref={captureRef} dir={docI18n.dir} className="report-capture-card">
           <UnifiedPrintHeader
+            lang={docLang}
             brand={brand}
-            title={tf('printGroupReportTitle', { name: groupName })}
-            subtitle={tf('printDateLabel', { date: new Date().toLocaleDateString(dateLocale) })}
+            title={docI18n.tf('printGroupReportTitle', { name: groupName })}
+            subtitle={docI18n.tf('printDateLabel', {
+              date: new Date().toLocaleDateString(docI18n.dateLocale),
+            })}
             compact
           />
           <div className="grid grid-cols-3 gap-2.5">
@@ -975,38 +1007,38 @@ export const CompanyGroupReportModal: React.FC<{
               >
                 <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
                   <span>
-                    {t.publicRoomUnit} {rm.number}
+                    {docI18n.t.publicRoomUnit} {rm.number}
                   </span>
-                  <span>{trType(rm.type)}</span>
+                  <span>{docI18n.trType(rm.type)}</span>
                 </div>
                 <div>
-                  <strong>{t.printGuestCol}</strong> {rm.guestName || '-'}
+                  <strong>{docI18n.t.printGuestCol}</strong> {rm.guestName || '-'}
                 </div>
                 <div>
-                  <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
-                  <strong>{t.printNightsCol}</strong> {rm.nights}
+                  <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
+                  <strong>{docI18n.t.printNightsCol}</strong> {rm.nights}
                 </div>
                 <div className="text-slate-600">
-                  {rm.fromDate || '-'} {t.printToWord} {rm.toDate || '-'}
+                  {rm.fromDate || '-'} {docI18n.t.printToWord} {rm.toDate || '-'}
                 </div>
                 <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                  {t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
+                  {docI18n.t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {docI18n.t.currencyIqd}
                 </div>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-4 gap-2.5 mt-4 pt-3 border-t-2 border-slate-900 text-center text-xs font-bold">
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              {t.printRoomsCountLine} {mapped.length}
+              {docI18n.t.printRoomsCountLine} {mapped.length}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              {t.printTotalGuestsLine} {totalGuests}
+              {docI18n.t.printTotalGuestsLine} {totalGuests}
             </div>
             <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-              {t.printDurationLine} {durationLabel}
+              {docI18n.t.printDurationLine} {docDurationLabel}
             </div>
             <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
-              {t.printGrandTotalLine} {grandTotalAmount.toLocaleString()} {t.currencyIqd}
+              {docI18n.t.printGrandTotalLine} {grandTotalAmount.toLocaleString()} {docI18n.t.currencyIqd}
             </div>
           </div>
         </div>
@@ -1023,7 +1055,8 @@ export const ArchivedGroupsModal: React.FC<{
   onPrint: (payload: PrintPayload) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }> = ({ open, brand, onClose, onPrint, showAlert }) => {
-  const { t, tf, trType, trError, dir, isRtl, dateLocale } = useI18n();
+  const { t, tf, trError, isRtl, lang } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang);
   const [groups, setGroups] = useState<ArchivedGroupSummary[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1051,6 +1084,7 @@ export const ArchivedGroupsModal: React.FC<{
 
   useEffect(() => {
     if (!open) return;
+    setDocLang(lang);
     setLoading(true);
     api
       .getArchivedCompanyGroups()
@@ -1059,7 +1093,7 @@ export const ArchivedGroupsModal: React.FC<{
         showAlert(t.error, err instanceof Error ? trError(err.message) : t.archErrLoadList, 'error')
       )
       .finally(() => setLoading(false));
-  }, [open, showAlert, t.error, t.archErrLoadList, trError]);
+  }, [open, lang, showAlert, t.error, t.archErrLoadList, trError]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1070,6 +1104,8 @@ export const ArchivedGroupsModal: React.FC<{
   }, [groups, search]);
 
   if (!open) return null;
+
+  const docI18n = getI18nForLang(docLang);
 
   const prepareGroupReport = async (g: ArchivedGroupSummary) => {
     const details: ArchivedGroupDetails = await api.getArchivedCompanyGroupDetails(
@@ -1101,12 +1137,12 @@ export const ArchivedGroupsModal: React.FC<{
     const uniq = Array.from(new Set(nightsArr));
     const durationLabel =
       uniq.length === 1
-        ? `${uniq[0]} ${t.daysSuffix}`
-        : tf('variedDuration', { list: nightsArr.join(' / ') });
+        ? `${uniq[0]} ${docI18n.t.daysSuffix}`
+        : docI18n.tf('variedDuration', { list: nightsArr.join(' / ') });
 
     return {
       groupName: details.companyName,
-      dateStr: details.checkoutDay || new Date().toLocaleDateString(dateLocale),
+      dateStr: details.checkoutDay || new Date().toLocaleDateString(docI18n.dateLocale),
       rooms: mapped,
       totalGuests,
       durationLabel,
@@ -1121,6 +1157,7 @@ export const ArchivedGroupsModal: React.FC<{
       if (mode === 'print') {
         onPrint({
           kind: 'group_report',
+          lang: docLang,
           brand,
           groupName: data.groupName,
           dateStr: data.dateStr,
@@ -1178,7 +1215,7 @@ export const ArchivedGroupsModal: React.FC<{
             </button>
           </div>
 
-          <div className="p-4 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
+          <div className="p-4 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] space-y-2.5">
             <div className="relative">
               <Search className="w-4 h-4 text-[var(--theme-text-muted)] absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -1189,6 +1226,7 @@ export const ArchivedGroupsModal: React.FC<{
                 className="hotel-input w-full ps-10 pe-4 py-2.5 text-sm"
               />
             </div>
+            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
           </div>
 
           <div className="p-4 overflow-y-auto space-y-2.5">
@@ -1261,11 +1299,12 @@ export const ArchivedGroupsModal: React.FC<{
       {/* Off-screen PNG capture for Archived Group */}
       {captureData && (
         <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-          <div ref={captureRef} dir={dir} className="report-capture-card">
+          <div ref={captureRef} dir={docI18n.dir} className="report-capture-card">
             <UnifiedPrintHeader
+              lang={docLang}
               brand={brand}
-              title={tf('archCaptureTitle', { name: captureData.groupName })}
-              subtitle={tf('archCaptureSubtitle', { date: captureData.dateStr })}
+              title={docI18n.tf('archCaptureTitle', { name: captureData.groupName })}
+              subtitle={docI18n.tf('archCaptureSubtitle', { date: captureData.dateStr })}
               compact
             />
             <div className="grid grid-cols-3 gap-2.5">
@@ -1276,38 +1315,39 @@ export const ArchivedGroupsModal: React.FC<{
                 >
                   <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
                     <span>
-                      {t.publicRoomUnit} {rm.number}
+                      {docI18n.t.publicRoomUnit} {rm.number}
                     </span>
-                    <span>{trType(rm.type)}</span>
+                    <span>{docI18n.trType(rm.type)}</span>
                   </div>
                   <div>
-                    <strong>{t.printGuestCol}</strong> {rm.guestName}
+                    <strong>{docI18n.t.printGuestCol}</strong> {rm.guestName}
                   </div>
                   <div>
-                    <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
-                    <strong>{t.printNightsCol}</strong> {rm.nights}
+                    <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
+                    <strong>{docI18n.t.printNightsCol}</strong> {rm.nights}
                   </div>
                   <div className="text-slate-600">
-                    {rm.fromDate} {t.printToWord} {rm.toDate}
+                    {rm.fromDate} {docI18n.t.printToWord} {rm.toDate}
                   </div>
                   <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                    {t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
+                    {docI18n.t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {docI18n.t.currencyIqd}
                   </div>
                 </div>
               ))}
             </div>
             <div className="grid grid-cols-4 gap-2.5 mt-4 pt-3 border-t-2 border-slate-900 text-center text-xs font-bold">
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                {t.printRoomsCountLine} {captureData.rooms.length}
+                {docI18n.t.printRoomsCountLine} {captureData.rooms.length}
               </div>
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                {t.printTotalGuestsLine} {captureData.totalGuests}
+                {docI18n.t.printTotalGuestsLine} {captureData.totalGuests}
               </div>
               <div className="border border-slate-800 rounded-lg p-2 bg-slate-100">
-                {t.printDurationLine} {captureData.durationLabel}
+                {docI18n.t.printDurationLine} {captureData.durationLabel}
               </div>
               <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
-                {t.archGrandTotalShort} {captureData.grandTotalAmount.toLocaleString()} {t.currencyIqd}
+                {docI18n.t.archGrandTotalShort} {captureData.grandTotalAmount.toLocaleString()}{' '}
+                {docI18n.t.currencyIqd}
               </div>
             </div>
           </div>
