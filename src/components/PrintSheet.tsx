@@ -260,7 +260,7 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
             }
             serial={payload.serial}
             compact
-            logoOnly={payload.kind === 'payment_receipt'}
+            logoOnly={payload.kind === 'payment_receipt' || payload.kind === 'invoice'}
           />
           <div className="divide-y divide-dotted divide-slate-400">
             {payload.rows.map((r, i) => (

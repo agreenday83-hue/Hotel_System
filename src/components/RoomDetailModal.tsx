@@ -82,7 +82,6 @@ export const RoomDetailModal: React.FC<Props> = ({
   const [guestsCount, setGuestsCount] = useState('1');
   const [groupPersonPrice, setGroupPersonPrice] = useState('');
   const [price, setPrice] = useState('');
-  const [discountType, setDiscountType] = useState<'percent' | 'amount'>('percent');
   const [discountInput, setDiscountInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('نقدي');
   const [paidAmount, setPaidAmount] = useState('');
@@ -112,6 +111,7 @@ export const RoomDetailModal: React.FC<Props> = ({
   const [showResSendLangModal, setShowResSendLangModal] = useState(false);
   const [pendingResTicket, setPendingResTicket] = useState('');
   const [showPrintChoiceModal, setShowPrintChoiceModal] = useState(false);
+  const [checkoutSerial, setCheckoutSerial] = useState('');
   const [pendingCheckoutTicket, setPendingCheckoutTicket] = useState('');
   const [showCancelResModal, setShowCancelResModal] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -135,16 +135,15 @@ export const RoomDetailModal: React.FC<Props> = ({
     setGroupPersonPrice(comp ? room.groupPersonPrice || '' : '');
     setPrice(room.price || '');
 
-    const savedPct = parseNumericValue(room.discountPercent);
     const savedAmt = parseNumericValue(room.discountAmount);
-    if (!comp && savedPct > 0) {
-      setDiscountType('percent');
-      setDiscountInput(String(savedPct));
-    } else if (!comp && savedAmt > 0) {
-      setDiscountType('amount');
+    const savedPct = parseNumericValue(room.discountPercent);
+    if (!comp && savedAmt > 0) {
       setDiscountInput(String(savedAmt));
+    } else if (!comp && savedPct > 0) {
+      const calcN = calcNightsBetweenDates(room.fromDate || '', room.toDate || '');
+      const gross = Math.max(0, calcN * parseNumericValue(room.price));
+      setDiscountInput(gross > 0 ? String(Math.round((gross * savedPct) / 100)) : '');
     } else {
-      setDiscountType('percent');
       setDiscountInput('');
     }
 
@@ -164,6 +163,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     setPendingConvertReservation(false);
     setResAutoHint('');
     setShowReceiptModal(false);
+    setShowPrintChoiceModal(false);
     setShowResSendLangModal(false);
 
     if (currentUser) {
@@ -192,7 +192,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     guestsCount: guestsNum,
     personPrice: parseNumericValue(groupPersonPrice),
     baseNightlyPrice: parseNumericValue(price),
-    discountType,
+    discountType: 'amount',
     discountInput: parseNumericValue(discountInput),
     paidInput: parseNumericValue(paidAmount),
   });
@@ -292,9 +292,7 @@ export const RoomDetailModal: React.FC<Props> = ({
     setDiscountInput(val);
     if (isCompanyLocked) return;
     const num = parseNumericValue(val);
-    if (discountType === 'percent' && num > 100) {
-      showAlert(t.rmAlertWarnDiscTitle, t.rmDiscExceedPct, 'warn', () => setDiscountInput('100'));
-    } else if (discountType === 'amount' && pricing.grossTotal > 0 && num > pricing.grossTotal) {
+    if (pricing.grossTotal > 0 && num > pricing.grossTotal) {
       showAlert(t.rmAlertWarnDiscTitle, t.rmDiscExceedGross, 'warn', () =>
         setDiscountInput(String(pricing.grossTotal))
       );
@@ -346,7 +344,8 @@ export const RoomDetailModal: React.FC<Props> = ({
     guestsCount: String(pricing.guestsCount),
     groupPersonPrice: isCompanyLocked ? String(pricing.personPrice) : '',
     price: String(pricing.nightlyRate),
-    discountPercent: isCompanyLocked ? '0' : String(pricing.discountPercent),
+    discountType: 'amount',
+    discountPercent: '0',
     discountAmount: isCompanyLocked ? '0' : String(pricing.discountAmount),
     totalAmount: String(pricing.finalTotal),
     paidAmount: isCompanyLocked ? '0' : String(pricing.paidAmount),
@@ -525,6 +524,7 @@ export const RoomDetailModal: React.FC<Props> = ({
         onClose();
       } else if (action === 'settle_checkout') {
         setDocLang(lang);
+        setCheckoutSerial(getNextInvoiceSerialNumber());
         setPendingCheckoutTicket(ticket);
         setShowPrintChoiceModal(true);
       } else if (action === 'reservation') {
@@ -606,64 +606,77 @@ export const RoomDetailModal: React.FC<Props> = ({
     }
   };
 
-  const handleFinalizeCheckout = async (shouldPrint: boolean) => {
-    setShowPrintChoiceModal(false);
-    if (shouldPrint) {
-      const now = new Date();
-      const rows: Array<{ label: string; value: string }> = [
-        { label: docI18n.t.adminColRoomNumber, value: room.number },
-        { label: docI18n.t.rmGuestNameLabel, value: guestName.trim() || '-' },
-        { label: docI18n.t.rmCompanyGroupLabel, value: companyName.trim() || '-' },
-        { label: docI18n.t.rmMobileLabel, value: phone.trim() || '-' },
-        { label: docI18n.t.rmArrivalLabel, value: fromDate || '-' },
-        { label: docI18n.t.rmDepartureLabel, value: toDate || '-' },
-        { label: docI18n.t.printNightsCol.replace(':', ''), value: String(nights) },
-        {
-          label: isCompanyLocked ? docI18n.t.rmGroupNightRateLabel : docI18n.t.rmNightPriceLabel,
-          value:
-            isCompanyLocked && pricing.nightlyRate <= 0
-              ? docI18n.t.rmCompanyAccountLabel
-              : `${pricing.nightlyRate.toLocaleString()} ${docI18n.t.currencyDinar}`,
-        },
-      ];
-      if (!isCompanyLocked && pricing.discountAmount > 0) {
-        rows.push({
-          label: `${docI18n.t.rmDiscountLabel} (${pricing.discountPercent}%)`,
-          value: `- ${pricing.discountAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
-        });
-      }
-      rows.push(
-        {
-          label: docI18n.t.rmNetTotalLabel,
-          value:
-            isCompanyLocked && pricing.finalTotal <= 0
-              ? docI18n.t.rmCompanyAccountLabel
-              : `${pricing.finalTotal.toLocaleString()} ${docI18n.t.currencyDinar}`,
-        },
-        {
-          label: docI18n.t.rmRemainingLabel,
-          value: isCompanyLocked ? docI18n.t.rmCompanyAccountLabel : `0 ${docI18n.t.currencyDinar}`,
-        },
-        {
-          label: docI18n.t.rmPaymentMethodLabel,
-          value: docI18n.trPayment(isCompanyLocked ? 'كروب / شركة' : paymentMethod),
-        }
-      );
+  const checkoutInvoiceRows: Array<{ label: string; value: string }> = [
+    { label: docI18n.t.adminColRoomNumber, value: room.number },
+    { label: docI18n.t.rmGuestNameLabel, value: guestName.trim() || '-' },
+    { label: docI18n.t.rmCompanyGroupLabel, value: companyName.trim() || '-' },
+    { label: docI18n.t.rmMobileLabel, value: phone.trim() || '-' },
+    { label: docI18n.t.rmArrivalLabel, value: fromDate || '-' },
+    { label: docI18n.t.rmDepartureLabel, value: toDate || '-' },
+    { label: docI18n.t.rmNightsLabel, value: String(nights) },
+    {
+      label: isCompanyLocked ? docI18n.t.rmGroupNightRateLabel : docI18n.t.rmNightPriceLabel,
+      value:
+        isCompanyLocked && pricing.nightlyRate <= 0
+          ? docI18n.t.rmCompanyAccountLabel
+          : `${pricing.nightlyRate.toLocaleString()} ${docI18n.t.currencyDinar}`,
+    },
+    ...(!isCompanyLocked && pricing.discountAmount > 0
+      ? [
+          {
+            label: docI18n.t.rmDiscountLabel,
+            value: `- ${pricing.discountAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
+          },
+        ]
+      : []),
+    {
+      label: docI18n.t.rmNetTotalLabel,
+      value:
+        isCompanyLocked && pricing.finalTotal <= 0
+          ? docI18n.t.rmCompanyAccountLabel
+          : `${pricing.finalTotal.toLocaleString()} ${docI18n.t.currencyDinar}`,
+    },
+    {
+      label: docI18n.t.rmRemainingLabel,
+      value: isCompanyLocked ? docI18n.t.rmCompanyAccountLabel : `0 ${docI18n.t.currencyDinar}`,
+    },
+    {
+      label: docI18n.t.rmPaymentMethodLabel,
+      value: docI18n.trPayment(isCompanyLocked ? 'كروب / شركة' : paymentMethod),
+    },
+    { label: docI18n.t.rmRecipientLabel, value: currentUser?.name || '-' },
+  ];
 
+  const handleFinalizeCheckout = async (mode: 'none' | 'print' | 'whatsapp') => {
+    const now = new Date();
+    const printedAt = `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
+      docI18n.dateLocale,
+      { hour: '2-digit', minute: '2-digit' }
+    )}`;
+    const activeSerial = checkoutSerial || getNextInvoiceSerialNumber();
+
+    setShowPrintChoiceModal(false);
+
+    if (mode === 'whatsapp') {
+      await captureStructuredReceiptToPngAndShare({
+        brand,
+        lang: docLang,
+        title: docI18n.t.rmCheckoutNoticeTitle,
+        serial: activeSerial,
+        rows: checkoutInvoiceRows,
+        footerText: printedAt,
+        fileName: `invoice-checkout-room-${room.number}.png`,
+        whatsappPhone: phone,
+      });
+    } else if (mode === 'print') {
       onPrint({
         kind: 'invoice',
         lang: docLang,
         brand,
         title: docI18n.t.rmCheckoutNoticeTitle,
-        serial: getNextInvoiceSerialNumber(),
-        printedAt: `${now.toLocaleDateString(docI18n.dateLocale)} - ${now.toLocaleTimeString(
-          docI18n.dateLocale,
-          {
-            hour: '2-digit',
-            minute: '2-digit',
-          }
-        )}`,
-        rows,
+        serial: activeSerial,
+        printedAt,
+        rows: checkoutInvoiceRows,
       });
     }
 
@@ -948,29 +961,22 @@ export const RoomDetailModal: React.FC<Props> = ({
 
                 {!isCompanyLocked && (
                   <div>
-                    <label className="block text-xs font-bold mb-1">{t.rmDiscountLabel}</label>
-                    <div className="flex gap-1.5">
+                    <label className="block text-xs font-bold mb-1">
+                      {t.rmDiscountLabel} ({t.currencyIqd})
+                    </label>
+                    <div className="relative">
                       <input
                         type="text"
-                        inputMode="decimal"
+                        inputMode="numeric"
                         disabled={isBlocked}
                         value={discountInput}
                         onChange={(e) => handleDiscountInputChange(e.target.value)}
                         placeholder="0"
-                        className="hotel-input flex-1 px-3 py-2.5 tabular-nums disabled:opacity-50"
+                        className="hotel-input w-full ps-3.5 pe-12 py-2.5 tabular-nums disabled:opacity-50"
                       />
-                      <select
-                        disabled={isBlocked}
-                        value={discountType}
-                        onChange={(e) =>
-                          setDiscountType(e.target.value === 'amount' ? 'amount' : 'percent')
-                        }
-                        className="hotel-select px-2.5 py-2.5 text-xs font-bold max-w-[118px] shrink-0"
-                        aria-label={t.rmDiscTypeAria}
-                      >
-                        <option value="percent">{t.rmDiscTypePercent}</option>
-                        <option value="amount">{t.rmDiscTypeAmount}</option>
-                      </select>
+                      <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-[var(--theme-text-muted)]">
+                        {t.currencyIqd}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1026,7 +1032,6 @@ export const RoomDetailModal: React.FC<Props> = ({
                     {!isCompanyLocked && pricing.discountAmount > 0 && (
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-300 text-slate-900 tabular-nums">
                         {tf('rmDiscountBadge', {
-                          pct: pricing.discountPercent,
                           amt: pricing.discountAmount.toLocaleString(),
                         })}
                       </span>
@@ -1572,30 +1577,100 @@ export const RoomDetailModal: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Print Choice on Checkout */}
+      {/* Checkout Invoice Preview & Export Modal */}
       {showPrintChoiceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-          <div className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] p-6 text-center space-y-4 shadow-2xl">
-            <Printer className="w-9 h-9 text-blue-600 mx-auto" />
-            <h4 className="font-extrabold text-base">{t.rmCheckoutChoiceTitle}</h4>
-            <p className="text-xs text-[var(--theme-text-muted)]">
-              {t.rmCheckoutChoiceDesc}
-            </p>
-            <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
-            <div className="grid grid-cols-2 gap-2.5">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
+          onClick={() => {
+            setShowPrintChoiceModal(false);
+            setPendingCheckoutTicket('');
+          }}
+        >
+          <div
+            className="w-full max-w-lg rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl flex flex-col max-h-[92vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="btn-grad-primary rounded-none flex items-center justify-between px-5 py-3.5 text-white">
+              <div className="flex items-center gap-2 font-extrabold text-sm">
+                <Receipt className="w-4 h-4" />
+                <span>{t.rmCheckoutChoiceTitle}</span>
+              </div>
               <button
                 type="button"
-                onClick={() => handleFinalizeCheckout(true)}
-                className="btn-grad-primary min-h-[42px] text-xs"
+                onClick={() => {
+                  setShowPrintChoiceModal(false);
+                  setPendingCheckoutTicket('');
+                }}
+                className="min-h-[34px] min-w-[34px] rounded-lg bg-white/15 flex items-center justify-center cursor-pointer"
+                aria-label={t.close}
               >
-                {t.rmPrintAndFinishBtn}
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-4 pt-3 space-y-2">
+              <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
+              <p className="text-[11px] text-[var(--theme-text-muted)] text-center mb-0">
+                {t.rmCheckoutChoiceDesc}
+              </p>
+            </div>
+
+            <div className="p-4 overflow-y-auto">
+              <div dir={docI18n.dir} className="invoice-capture-card">
+                <UnifiedPrintHeader
+                  lang={docLang}
+                  brand={brand}
+                  title={docI18n.t.rmCheckoutNoticeTitle}
+                  serial={checkoutSerial}
+                  compact
+                  logoOnly
+                />
+                <div className="divide-y divide-dotted divide-slate-300 text-xs">
+                  {checkoutInvoiceRows.map((row) => (
+                    <div key={row.label} className="flex justify-between items-baseline py-1.5 gap-3">
+                      <span className="font-bold text-slate-600 shrink-0">{row.label}</span>
+                      <span className="font-extrabold text-slate-900 text-end break-words min-w-0 tabular-nums">
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500">
+                  {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
+                  {new Date().toLocaleTimeString(docI18n.dateLocale, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 p-4 border-t border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleFinalizeCheckout('none')}
+                className="btn-grad-secondary min-h-[42px] text-xs px-2"
+              >
+                {t.rmFinishNoPrintBtn}
               </button>
               <button
                 type="button"
-                onClick={() => handleFinalizeCheckout(false)}
-                className="btn-grad-secondary min-h-[42px] text-xs"
+                disabled={busy}
+                onClick={() => handleFinalizeCheckout('whatsapp')}
+                className="btn-grad-success min-h-[42px] text-xs px-2"
               >
-                {t.rmFinishNoPrintBtn}
+                <Send className="w-4 h-4 shrink-0" />
+                <span>{t.rmSendWhatsappBtn}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleFinalizeCheckout('print')}
+                className="btn-grad-primary min-h-[42px] text-xs px-2"
+              >
+                <Printer className="w-4 h-4 shrink-0" />
+                <span>{t.rmPrintReceiptBtn}</span>
               </button>
             </div>
           </div>

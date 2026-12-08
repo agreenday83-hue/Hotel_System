@@ -2,10 +2,15 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
   Download,
-  Languages,
+  Globe,
+  Moon,
+  Palette,
   ShieldCheck,
+  Sun,
+  Waves,
   X,
 } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWA';
@@ -155,7 +160,7 @@ export const PWAInstallControl: React.FC<{
                 {hotelName || t.defaultBrandTitle}
               </h6>
               <div>
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-600 text-white">
+                <span className="inline-block px-3 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white">
                   {deviceLabel}
                 </span>
               </div>
@@ -220,13 +225,13 @@ export const LanguageSwitcherButton: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn bg-white/15 hover:bg-white/25 border border-white/25 text-white px-2.5 sm:px-3 py-1.5 text-xs font-extrabold min-h-[38px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+        className="btn bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl text-white px-2.5 sm:px-3 py-1.5 text-xs font-extrabold min-h-[38px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer"
         aria-label={t.languageModalTitle}
         title={t.languageModalTitle}
       >
-        <Languages className="w-4 h-4 shrink-0" />
+        <Globe className="w-4 h-4 shrink-0" />
         <span>{t.languageBtnLabel}</span>
-        <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-bold">
+        <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-bold">
           {currentOpt.badge}
         </span>
       </button>
@@ -237,21 +242,21 @@ export const LanguageSwitcherButton: React.FC = () => {
           onClick={() => setOpen(false)}
         >
           <div className="hotel-theme-modal-box max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--theme-border-soft)] font-extrabold text-sm text-[var(--theme-text-main)]">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--theme-border-soft)] font-extrabold text-sm text-[var(--theme-text-main)]">
               <span className="inline-flex items-center gap-2">
-                <Languages className="w-4 h-4 text-[var(--theme-accent-primary)]" />
+                <Globe className="w-4 h-4 text-[var(--theme-accent-primary)]" />
                 <span>{t.languageModalTitle}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-xl font-extrabold leading-none px-1 cursor-pointer text-[var(--theme-text-main)]"
+                className="w-7 h-7 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer text-[var(--theme-text-main)] transition"
                 aria-label={t.close}
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 flex flex-col gap-2.5">
+            <div className="p-4 flex flex-col gap-2">
               {LANGUAGE_OPTIONS.map((opt) => {
                 const active = lang === opt.id;
                 return (
@@ -264,8 +269,8 @@ export const LanguageSwitcherButton: React.FC = () => {
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-extrabold cursor-pointer transition text-start ${
                       active
-                        ? 'border-blue-600 bg-blue-50 text-slate-900 dark:border-slate-400 dark:bg-[#2b2f36] dark:text-white'
-                        : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)]'
+                        ? 'border-blue-600 bg-blue-50/90 text-slate-900 dark:border-slate-400 dark:bg-[#2b2f36] dark:text-white shadow-xs'
+                        : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)] hover:border-blue-400/70'
                     }`}
                   >
                     <span className="flex flex-col items-start">
@@ -275,10 +280,12 @@ export const LanguageSwitcherButton: React.FC = () => {
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[11px] font-bold">
                         {opt.badge}
                       </span>
-                      <span className="w-4 text-center">{active ? '✓' : ''}</span>
+                      <span className="w-4 flex items-center justify-center text-blue-600 dark:text-sky-400">
+                        {active ? <Check className="w-4 h-4" /> : null}
+                      </span>
                     </span>
                   </button>
                 );
@@ -307,7 +314,7 @@ export const DocumentLangSelector: React.FC<{
       } flex flex-wrap items-center justify-between gap-2 text-xs`}
     >
       <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--theme-text-muted)] shrink-0">
-        <Languages className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
+        <Globe className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
         <span>{t.docLangLabel}</span>
       </span>
       <div className="grid grid-cols-4 gap-1 flex-1 min-w-[200px] sm:flex-initial">
@@ -348,10 +355,25 @@ export const ThemeSwitcherButton: React.FC<{
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
-  const items: Array<{ key: ColorTheme; label: string; icon: string }> = [
-    { key: 'navy', label: t.themeClassicShort, icon: '🌊' },
-    { key: 'warm', label: t.themeWarmShort, icon: '☀️' },
-    { key: 'dark', label: t.themeDarkShort, icon: '🌙' },
+  const items: Array<{ key: ColorTheme; label: string; icon: React.ReactNode; swatch: string }> = [
+    {
+      key: 'navy',
+      label: t.themeClassicShort,
+      icon: <Waves className="w-4 h-4 text-blue-600 dark:text-sky-400" />,
+      swatch: 'bg-blue-600',
+    },
+    {
+      key: 'warm',
+      label: t.themeWarmShort,
+      icon: <Sun className="w-4 h-4 text-amber-500" />,
+      swatch: 'bg-amber-500',
+    },
+    {
+      key: 'dark',
+      label: t.themeDarkShort,
+      icon: <Moon className="w-4 h-4 text-slate-600 dark:text-slate-300" />,
+      swatch: 'bg-slate-800',
+    },
   ];
 
   return (
@@ -360,9 +382,9 @@ export const ThemeSwitcherButton: React.FC<{
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-[var(--theme-text-main)]"
+          className="px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-[var(--theme-text-main)]"
         >
-          <span>🎨</span>
+          <Palette className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
           <span>{t.themeLabel}</span>
         </button>
       </div>
@@ -373,18 +395,21 @@ export const ThemeSwitcherButton: React.FC<{
           onClick={() => setOpen(false)}
         >
           <div className="hotel-theme-modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--theme-border-soft)] font-extrabold text-sm">
-              <span>{t.themeModalTitle}</span>
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--theme-border-soft)] font-extrabold text-sm">
+              <span className="inline-flex items-center gap-2">
+                <Palette className="w-4 h-4 text-[var(--theme-accent-primary)]" />
+                <span>{t.themeModalTitle}</span>
+              </span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-xl font-extrabold leading-none px-1 cursor-pointer"
+                className="w-7 h-7 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer transition"
                 aria-label={t.close}
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 flex flex-col gap-2.5">
+            <div className="p-4 flex flex-col gap-2">
               {items.map((it) => {
                 const active = theme === it.key;
                 return (
@@ -397,15 +422,20 @@ export const ThemeSwitcherButton: React.FC<{
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-extrabold cursor-pointer transition ${
                       active
-                        ? 'border-blue-600 bg-blue-50 text-slate-900 dark:border-slate-400 dark:bg-[#2b2f36] dark:text-white'
-                        : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)]'
+                        ? 'border-blue-600 bg-blue-50/90 text-slate-900 dark:border-slate-400 dark:bg-[#2b2f36] dark:text-white shadow-xs'
+                        : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)] hover:border-blue-400/70'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <span>{it.icon}</span>
+                    <span className="inline-flex items-center gap-2.5">
+                      {it.icon}
                       <span>{it.label}</span>
                     </span>
-                    <span>{active ? '✓' : ''}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-sm ${it.swatch}`} />
+                      <span className="w-4 flex items-center justify-center text-blue-600 dark:text-sky-400">
+                        {active ? <Check className="w-4 h-4" /> : null}
+                      </span>
+                    </span>
                   </button>
                 );
               })}

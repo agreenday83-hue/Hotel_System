@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeftRight,
@@ -45,7 +45,7 @@ import {
   ThemeSwitcherButton,
 } from './components/ShellComponents';
 import { api, authHelpers, clearAuthToken, setAuthToken, setOnSessionExpired } from './lib/api';
-import { getSavedLanguage, TRANSLATIONS, useI18n } from './lib/i18n';
+import { getSavedLanguage, translateBackendMessage, TRANSLATIONS, useI18n } from './lib/i18n';
 import {
   computeStoredRoomPricing,
   extractFriendlyErrorMessage,
@@ -192,6 +192,8 @@ export default function App() {
     }
   }, []);
 
+  const didBootstrapRef = useRef(false);
+
   const loadBootstrap = useCallback(async () => {
     try {
       const [pub, gStatus] = await Promise.all([
@@ -211,9 +213,10 @@ export default function App() {
       });
       setPublicState(pub);
       if (pub.isExpired) {
-        const curT = TRANSLATIONS[getSavedLanguage()];
+        const curLang = getSavedLanguage();
+        const curT = TRANSLATIONS[curLang];
         setExpiredMessage(
-          pub.message ? trError(pub.message) : curT.expiredDefaultMsg
+          pub.message ? translateBackendMessage(pub.message, curLang) : curT.expiredDefaultMsg
         );
         setView('expired');
       } else if (pub.needsAuth) {
@@ -226,7 +229,7 @@ export default function App() {
     } catch {
       setView('welcome');
     }
-  }, [trError]);
+  }, []);
 
   useEffect(() => {
     setOnSessionExpired(() => {
@@ -243,7 +246,10 @@ export default function App() {
       loadBootstrap();
       showAlert(curT.sessionExpiredTitle, curT.sessionExpiredMsg, 'warn');
     });
-    loadBootstrap();
+    if (!didBootstrapRef.current) {
+      didBootstrapRef.current = true;
+      loadBootstrap();
+    }
   }, [loadBootstrap, showAlert]);
 
   // Keep the browser URL synced with the active hotel's unique ?hotel= link
@@ -586,15 +592,18 @@ export default function App() {
           </button>
         )}
 
-        {/* Top Banner (1:1 Index.html .banner) */}
+        {/* Top Banner */}
         <header className="banner mb-4">
-          <div className="max-w-7xl mx-auto px-4 flex justify-between items-center flex-wrap gap-2">
-            <div>
-              <h2 className="mb-0 text-xl sm:text-2xl font-extrabold">{activeHotelName}</h2>
+          <div className="max-w-7xl mx-auto px-4 flex justify-between items-center flex-wrap gap-3">
+            <div className="min-w-0">
+              <h2 className="mb-0 text-xl sm:text-2xl font-extrabold tracking-tight truncate">
+                {activeHotelName}
+              </h2>
               {currentUser && (
-                <small className="text-sky-200 font-semibold text-xs">
-                  {currentUser.role === 'ADMIN' ? t.loginAdminLabel : currentUser.name}
-                </small>
+                <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-white/12 border border-white/15 px-2 py-0.5 text-[11px] font-bold text-sky-100">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span>{currentUser.role === 'ADMIN' ? t.loginAdminLabel : currentUser.name}</span>
+                </div>
               )}
             </div>
 

@@ -2176,11 +2176,11 @@ export const firestoreApi = {
       guestsCount,
       personPrice: cleanNum(data.groupPersonPrice),
       baseNightlyPrice: cleanNum(data.price),
-      discountType: data.discountType === 'amount' ? 'amount' : 'percent',
+      discountType: data.discountType === 'percent' ? 'percent' : 'amount',
       discountInput:
-        data.discountType === 'amount'
-          ? cleanNum(data.discountAmount)
-          : cleanNum(data.discountPercent),
+        data.discountType === 'percent'
+          ? cleanNum(data.discountPercent)
+          : cleanNum(data.discountAmount),
       paidInput: cleanNum(data.paidAmount),
     });
 
@@ -2197,8 +2197,7 @@ export const firestoreApi = {
       groupPersonPrice:
         pricing.isGroup && pricing.personPrice > 0 ? String(pricing.personPrice) : '',
       price: pricing.nightlyRate > 0 ? String(pricing.nightlyRate) : '',
-      discountPercent:
-        !pricing.isGroup && pricing.discountPercent > 0 ? String(pricing.discountPercent) : '',
+      discountPercent: '',
       discountAmount:
         !pricing.isGroup && pricing.discountAmount > 0 ? String(pricing.discountAmount) : '',
       totalAmount: pricing.finalTotal > 0 ? String(pricing.finalTotal) : '',
@@ -2444,9 +2443,9 @@ export const firestoreApi = {
       guestsCount: guestsNum,
       personPrice: cleanNum(room.groupPersonPrice),
       baseNightlyPrice: cleanNum(room.price),
-      discountType: cleanNum(room.discountAmount) > 0 && cleanNum(room.discountPercent) === 0 ? 'amount' : 'percent',
+      discountType: cleanNum(room.discountAmount) > 0 ? 'amount' : 'percent',
       discountInput:
-        cleanNum(room.discountAmount) > 0 && cleanNum(room.discountPercent) === 0
+        cleanNum(room.discountAmount) > 0
           ? cleanNum(room.discountAmount)
           : cleanNum(room.discountPercent),
       paidInput: cleanNum(room.paidAmount),
@@ -2485,7 +2484,7 @@ export const firestoreApi = {
       guestsCount: Math.max(1, Math.round(guestsNum)),
       groupPersonPrice: company && pricing.personPrice > 0 ? pricing.personPrice : 0,
       price: pricing.nightlyRate > 0 ? pricing.nightlyRate : 0,
-      discountPercent: !company && pricing.discountPercent > 0 ? pricing.discountPercent : 0,
+      discountPercent: 0,
       discountAmount: !company && pricing.discountAmount > 0 ? pricing.discountAmount : 0,
       totalAmount: computedTotal,
       paidAmount: computedTotal,

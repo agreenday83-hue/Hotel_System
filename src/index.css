@@ -172,6 +172,8 @@ body {
   min-height: 100vh;
   transition: background 0.25s ease, color 0.25s ease;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .font-mono-nums {
@@ -203,10 +205,10 @@ input[type="number"] {
 .app-banner-bg {
   background: var(--theme-banner-grad);
   color: #ffffff;
-  padding: 18px 0;
-  border-radius: 0 0 22px 22px;
+  padding: 16px 0;
+  border-radius: 0 0 20px 20px;
   box-shadow: var(--theme-banner-shadow);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .card-custom {
@@ -214,7 +216,7 @@ input[type="number"] {
   border-radius: 16px;
   background: #ffffff;
   box-shadow: var(--theme-card-shadow);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 body[data-theme="dark"] .card-custom,
@@ -242,7 +244,8 @@ body[data-color-theme="dark"] .hotel-subtle-box {
   background-color: #ffffff;
   color: var(--theme-text-main);
   border: 1px solid var(--theme-border-accent);
-  border-radius: 10px;
+  border-radius: 11px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 body[data-theme="dark"] .hotel-input,
@@ -259,6 +262,11 @@ body[data-color-theme="dark"] .hotel-select {
   outline: none;
   border-color: var(--theme-accent-primary);
   box-shadow: 0 0 0 3px var(--theme-focus-ring);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--theme-accent-primary);
+  outline-offset: 2px;
 }
 
 /* =========================================================
@@ -348,8 +356,8 @@ body[data-color-theme="dark"] .room-card.maintenance {
   align-items: center;
   gap: 5px;
   margin-top: 6px;
-  padding: 3px 8px;
-  border-radius: 999px;
+  padding: 3px 9px;
+  border-radius: 8px;
   font-size: 11px;
   font-weight: 800;
 }
@@ -382,7 +390,7 @@ body[data-color-theme="dark"] .room-card.maintenance {
   background: var(--theme-surface-tint);
   color: var(--theme-text-muted);
   border: 1px solid var(--theme-border-accent);
-  border-radius: 9px;
+  border-radius: 8px;
   padding: 4px 9px;
   margin-top: 6px;
   font-size: 12px;
@@ -398,8 +406,8 @@ body[data-color-theme="dark"] .room-card.maintenance {
   background: var(--theme-text-carousel-grad);
   color: var(--theme-text-main);
   border: 1px solid var(--theme-border-accent);
-  border-radius: 999px;
-  padding: 6px 13px;
+  border-radius: 9px;
+  padding: 5px 11px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1086,6 +1094,7 @@ body[data-color-theme="dark"] .reservation-box {
   max-width: 480px;
   margin: 0 auto;
   letter-spacing: 0;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
 .report-capture-card {
@@ -1174,18 +1183,18 @@ body[data-color-theme="dark"] .map-tile.tile-maintenance {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px;
-  border-radius: 999px;
+  padding: 3px 4px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--theme-border-accent);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(8px);
 }
 
 body[data-theme="dark"] .theme-toggle-bar,
 body[data-color-theme="dark"] .theme-toggle-bar {
   background: rgba(36, 39, 45, 0.95);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 .hotel-theme-modal-box {
@@ -1195,7 +1204,7 @@ body[data-color-theme="dark"] .theme-toggle-bar {
   color: #0f172a;
   border-radius: 18px;
   border: 1px solid #cbd5e1;
-  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28);
   overflow: hidden;
 }
 
@@ -1212,21 +1221,23 @@ body[data-color-theme="dark"] .hotel-theme-modal-box {
   inset-inline-end: 12px;
   font-size: 11px;
   font-weight: 700;
-  opacity: 0.78;
+  opacity: 0.82;
   background: var(--theme-surface-tint);
   color: var(--theme-text-main);
   border: 1px solid var(--theme-border-accent);
-  border-radius: 999px;
-  padding: 5px 12px;
+  border-radius: 10px;
+  padding: 6px 12px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   z-index: 45;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .dev-btn-corner:hover {
   opacity: 1;
+  transform: translateY(-1px);
 }
 
 .program-footer-icon {

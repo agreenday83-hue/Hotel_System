@@ -254,7 +254,7 @@ export function computeStayPricing(params: {
       personPrice,
       nightlyRate,
       grossTotal,
-      discountType: 'percent',
+      discountType: 'amount',
       discountPercent: 0,
       discountAmount: 0,
       finalTotal: grossTotal,
@@ -264,7 +264,7 @@ export function computeStayPricing(params: {
   }
 
   const discountType: 'percent' | 'amount' =
-    params.discountType === 'amount' ? 'amount' : 'percent';
+    params.discountType === 'percent' ? 'percent' : 'amount';
   const rawDisc = Math.max(0, Number(params.discountInput || 0));
 
   let discountPercent = 0;
@@ -310,8 +310,8 @@ export function computeStoredRoomPricing(room: RoomData): StayPricingResult {
   const savedPct = parseNumericValue(room.discountPercent);
   const savedAmt = parseNumericValue(room.discountAmount);
   const discountType: 'percent' | 'amount' =
-    savedPct > 0 ? 'percent' : savedAmt > 0 ? 'amount' : 'percent';
-  const discountInput = savedPct > 0 ? savedPct : savedAmt;
+    savedAmt > 0 ? 'amount' : savedPct > 0 ? 'percent' : 'amount';
+  const discountInput = savedAmt > 0 ? savedAmt : savedPct;
 
   const computed = computeStayPricing({
     companyName: company,
