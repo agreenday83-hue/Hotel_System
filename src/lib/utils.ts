@@ -123,6 +123,11 @@ export function buildWhatsappInquiryUrl(phoneRaw: string, roomNumber: string, ro
   return cleanPhone ? `https://wa.me/${cleanPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
+export function buildWhatsappDirectUrl(phoneRaw: string): string {
+  const cleanPhone = formatWhatsappPhone(phoneRaw);
+  return cleanPhone ? `https://wa.me/${cleanPhone}` : '';
+}
+
 export function normalizePaymentMethod(val: string, fallback: PaymentMethod): PaymentMethod {
   const raw = String(val || '').trim();
   const allowed: PaymentMethod[] = ['نقدي', 'FIB', 'Zaincash', 'Fastpay', 'Qcard'];
@@ -1585,16 +1590,327 @@ export async function renderStructuredReceiptToPngBlob(
   });
 }
 
+export interface TableReportPngOptions {
+  brand: HotelBrandInfo;
+  title: string;
+  subtitle?: string;
+  lang?: import('./i18n').AppLanguage;
+  logoOnly?: boolean;
+  headers: string[];
+  rows: string[][];
+  footerRow?: string[];
+  summaryBoxes?: Array<{ label: string; value: string }>;
+}
+
+export async function renderTableReportToPngBlob(
+  opts: TableReportPngOptions
+): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null;
+  await waitForDocumentFonts(800);
+
+  const logoSrc = getEffectiveLogoSrc(opts.brand);
+  const [logoImg, programImg] = await Promise.all([
+    loadImageForCanvas(logoSrc, 1500),
+    loadImageForCanvas(PROGRAM_ICON_URL, 1500),
+  ]);
+
+  const WIDTH = 780;
+  const SCALE = 2;
+  const PAD = 28;
+  const INNER_W = WIDTH - PAD * 2;
+  const fontCairo = '"Cairo", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+
+  const lang = opts.lang || getSavedLanguage();
+  const meta = getLanguageMeta(lang);
+  const dict = TRANSLATIONS[lang];
+
+  const canvas = document.createElement('canvas');
+  const measureCtx = canvas.getContext('2d');
+  if (!measureCtx) return null;
+
+  const titleText = String(opts.title || '').trim();
+  const subtitleText = String(opts.subtitle || '').trim();
+
+  let y = 24;
+  let logoDrawW = 0;
+  let logoDrawH = 0;
+  if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+    const ratio = Math.min(150 / logoImg.naturalWidth, 58 / logoImg.naturalHeight);
+    logoDrawW = Math.round(logoImg.naturalWidth * ratio);
+    logoDrawH = Math.round(logoImg.naturalHeight * ratio);
+    y += logoDrawH + 10;
+  }
+
+  let titleLines: string[] = [];
+  if (titleText) {
+    measureCtx.font = `800 17px ${fontCairo}`;
+    titleLines = wrapCanvasText(measureCtx, titleText, INNER_W);
+    y += titleLines.length * 24 + 4;
+  }
+
+  let subtitleLines: string[] = [];
+  if (subtitleText) {
+    measureCtx.font = `600 12.5px ${fontCairo}`;
+    subtitleLines = wrapCanvasText(measureCtx, subtitleText, INNER_W);
+    y += subtitleLines.length * 18 + 4;
+  }
+
+  y += 10;
+  const headerDividerY = y;
+  y += 16;
+
+  const summaryBoxes = opts.summaryBoxes || [];
+  if (summaryBoxes.length > 0) {
+    y += 58;
+  }
+
+  const colCount = Math.max(1, opts.headers.length);
+  const ROW_H = 36;
+  const HEADER_H = 38;
+  const tableHeight =
+    HEADER_H + opts.rows.length * ROW_H + (opts.footerRow ? ROW_H : 0);
+  y += tableHeight + 18;
+
+  const footerDividerY = y;
+  y += 14;
+  if (programImg) {
+    y += 34;
+  }
+  const TOTAL_HEIGHT = Math.max(260, Math.ceil(y + 18));
+
+  canvas.width = WIDTH * SCALE;
+  canvas.height = TOTAL_HEIGHT * SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.direction = meta.dir;
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, WIDTH, TOTAL_HEIGHT);
+
+  drawRoundedRectPath(ctx, 4, 4, WIDTH - 8, TOTAL_HEIGHT - 8, 16);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1e1b4b';
+  ctx.stroke();
+
+  let curY = 24;
+  if (logoImg && logoDrawW > 0 && logoDrawH > 0) {
+    const lx = (WIDTH - logoDrawW) / 2;
+    ctx.save();
+    drawRoundedRectPath(ctx, lx, curY, logoDrawW, logoDrawH, 10);
+    ctx.clip();
+    ctx.drawImage(logoImg, lx, curY, logoDrawW, logoDrawH);
+    ctx.restore();
+    curY += logoDrawH + 10;
+  }
+
+  ctx.textAlign = 'center';
+  if (titleLines.length > 0) {
+    ctx.font = `800 17px ${fontCairo}`;
+    ctx.fillStyle = '#0f172a';
+    for (const line of titleLines) {
+      ctx.fillText(line, WIDTH / 2, curY + 12);
+      curY += 24;
+    }
+    curY += 4;
+  }
+
+  if (subtitleLines.length > 0) {
+    ctx.font = `600 12.5px ${fontCairo}`;
+    ctx.fillStyle = '#475569';
+    for (const line of subtitleLines) {
+      ctx.fillText(line, WIDTH / 2, curY + 9);
+      curY += 18;
+    }
+  }
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.moveTo(PAD, headerDividerY);
+  ctx.lineTo(WIDTH - PAD, headerDividerY);
+  ctx.stroke();
+
+  let bodyY = headerDividerY + 16;
+
+  if (summaryBoxes.length > 0) {
+    const gap = 8;
+    const boxW = (INNER_W - gap * (summaryBoxes.length - 1)) / summaryBoxes.length;
+    summaryBoxes.forEach((box, idx) => {
+      const visualIdx = meta.dir === 'rtl' ? summaryBoxes.length - 1 - idx : idx;
+      const bx = PAD + visualIdx * (boxW + gap);
+      drawRoundedRectPath(ctx, bx, bodyY, boxW, 46, 8);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = `700 10.5px ${fontCairo}`;
+      ctx.fillStyle = '#475569';
+      ctx.fillText(box.label, bx + boxW / 2, bodyY + 15, boxW - 8);
+      ctx.font = `800 11.5px ${fontCairo}`;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(box.value, bx + boxW / 2, bodyY + 33, boxW - 8);
+    });
+    bodyY += 58;
+  }
+
+  const colW = INNER_W / colCount;
+  const drawTableRow = (
+    cells: string[],
+    rowY: number,
+    rowH: number,
+    bg: string,
+    textColor: string,
+    borderColor: string,
+    bold: boolean
+  ) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(PAD, rowY, INNER_W, rowH);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PAD, rowY, INNER_W, rowH);
+
+    cells.forEach((cell, cIdx) => {
+      const visualIdx = meta.dir === 'rtl' ? colCount - 1 - cIdx : cIdx;
+      const cx = PAD + visualIdx * colW;
+      if (visualIdx > 0) {
+        ctx.beginPath();
+        ctx.moveTo(cx, rowY);
+        ctx.lineTo(cx, rowY + rowH);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.font = `${bold ? 800 : 600} 12.5px ${fontCairo}`;
+      ctx.fillStyle = textColor;
+      ctx.fillText(String(cell ?? '-'), cx + colW / 2, rowY + rowH / 2, colW - 12);
+    });
+  };
+
+  drawTableRow(opts.headers, bodyY, HEADER_H, '#0f172a', '#ffffff', '#0f172a', true);
+  bodyY += HEADER_H;
+
+  if (opts.rows.length === 0) {
+    drawTableRow(
+      [dict.adminNoEmployees || '-', '', ''].slice(0, colCount),
+      bodyY,
+      ROW_H,
+      '#ffffff',
+      '#64748b',
+      '#cbd5e1',
+      false
+    );
+    bodyY += ROW_H;
+  } else {
+    opts.rows.forEach((r, idx) => {
+      drawTableRow(
+        r,
+        bodyY,
+        ROW_H,
+        idx % 2 === 0 ? '#ffffff' : '#f8fafc',
+        '#0f172a',
+        '#cbd5e1',
+        idx === 0 ? false : false
+      );
+      bodyY += ROW_H;
+    });
+  }
+
+  if (opts.footerRow) {
+    drawTableRow(opts.footerRow, bodyY, ROW_H, '#e2e8f0', '#0f172a', '#94a3b8', true);
+  }
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.moveTo(PAD, footerDividerY);
+  ctx.lineTo(WIDTH - PAD, footerDividerY);
+  ctx.stroke();
+
+  if (programImg) {
+    const iconSize = 28;
+    const ix = (WIDTH - iconSize) / 2;
+    const iy = footerDividerY + 12;
+    ctx.save();
+    drawRoundedRectPath(ctx, ix, iy, iconSize, iconSize, 7);
+    ctx.clip();
+    ctx.drawImage(programImg, ix, iy, iconSize, iconSize);
+    ctx.restore();
+  }
+
+  return await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png', 1);
+  });
+}
+
+async function inlineImagesForCapture(root: HTMLElement): Promise<void> {
+  const imgs = Array.from(root.querySelectorAll('img'));
+  if (imgs.length === 0) return;
+
+  const fallbackImg = await loadImageForCanvas(PROGRAM_ICON_URL, 1500);
+  let fallbackDataUrl = '';
+  if (fallbackImg && fallbackImg.naturalWidth > 0) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = fallbackImg.naturalWidth;
+      c.height = fallbackImg.naturalHeight;
+      const cx = c.getContext('2d');
+      if (cx) {
+        cx.drawImage(fallbackImg, 0, 0);
+        fallbackDataUrl = c.toDataURL('image/png');
+      }
+    } catch {
+      fallbackDataUrl = '';
+    }
+  }
+
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.getAttribute('src') || '';
+      if (!src || src.startsWith('data:')) return;
+      const loaded = await loadImageForCanvas(src, 1500);
+      if (loaded && loaded.naturalWidth > 0) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = loaded.naturalWidth;
+          c.height = loaded.naturalHeight;
+          const cx = c.getContext('2d');
+          if (cx) {
+            cx.drawImage(loaded, 0, 0);
+            img.src = c.toDataURL('image/png');
+            return;
+          }
+        } catch {
+          // fall through to fallback
+        }
+      }
+      if (fallbackDataUrl) {
+        img.src = fallbackDataUrl;
+      } else {
+        img.style.display = 'none';
+      }
+    })
+  );
+}
+
 async function shareOrDownloadPngBlob(
   blob: Blob | null,
   fileName: string,
   whatsappPhone?: string
 ): Promise<boolean> {
+  if (!blob) return false;
+
   const waDigits = whatsappPhone ? formatWhatsappPhone(whatsappPhone) : '';
   const waUrl = waDigits ? `https://wa.me/${waDigits}` : 'https://wa.me/';
 
   let file: File | null = null;
-  if (blob && typeof File !== 'undefined') {
+  if (typeof File !== 'undefined') {
     try {
       file = new File([blob], fileName, { type: 'image/png' });
     } catch {
@@ -1616,16 +1932,14 @@ async function shareOrDownloadPngBlob(
     }
   }
 
-  if (blob) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 
   const anchor = document.createElement('a');
   anchor.href = waUrl;
@@ -1647,29 +1961,53 @@ export async function captureStructuredReceiptToPngAndShare(
 export async function captureElementToPngAndShare(
   el: HTMLElement | null,
   fileName: string,
-  whatsappPhone?: string
+  whatsappPhone?: string,
+  fallbackTable?: TableReportPngOptions
 ): Promise<boolean> {
   let blob: Blob | null = null;
-  if (el) {
+  if (el && typeof document !== 'undefined') {
     await waitForDocumentFonts(800);
-    const captureOpts = {
-      pixelRatio: 2,
-      backgroundColor: '#ffffff',
-      cacheBust: true,
-      style: {
-        letterSpacing: '0px',
-        margin: '0',
-      },
-    };
+    const clone = el.cloneNode(true) as HTMLElement;
+    const width = el.offsetWidth || 780;
+    const host = document.createElement('div');
+    host.style.cssText =
+      `position:fixed;left:0;top:0;width:${width}px;height:0;overflow:hidden;pointer-events:none;z-index:-1;`;
+    clone.style.margin = '0';
+    clone.style.width = `${width}px`;
+    host.appendChild(clone);
+    document.body.appendChild(host);
+
     try {
-      blob = await toBlob(el, captureOpts);
-    } catch {
+      await inlineImagesForCapture(clone);
+      const captureOpts = {
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+        cacheBust: false,
+        style: {
+          letterSpacing: '0px',
+          margin: '0',
+          opacity: '1',
+          visibility: 'visible',
+        },
+      };
       try {
-        blob = await toBlob(el, { ...captureOpts, skipFonts: true });
+        blob = await toBlob(clone, captureOpts);
       } catch {
-        blob = null;
+        try {
+          blob = await toBlob(clone, { ...captureOpts, skipFonts: true });
+        } catch {
+          blob = null;
+        }
+      }
+    } finally {
+      if (host.parentNode) {
+        host.parentNode.removeChild(host);
       }
     }
+  }
+
+  if ((!blob || blob.size < 512) && fallbackTable) {
+    blob = await renderTableReportToPngBlob(fallbackTable);
   }
 
   return shareOrDownloadPngBlob(blob, fileName, whatsappPhone);

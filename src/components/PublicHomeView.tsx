@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   DoorOpen,
+  Headset,
   Images,
   Mail,
   MapPin,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import {
+  buildWhatsappDirectUrl,
   buildWhatsappInquiryUrl,
   collectHotelUniquePhones,
   getEffectiveLogoSrc,
@@ -53,6 +55,8 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
   const availableRooms = (publicState.rooms || []).filter((r) => r.status === 'متاحة');
   const phones = collectHotelUniquePhones(publicState);
   const primaryPhone = publicState.hotelPhone || phones[0] || '';
+  const whatsappDirectUrl = buildWhatsappDirectUrl(primaryPhone);
+  const hasWhatsappCall = Boolean(whatsappDirectUrl);
   const hasMap = isSafeHttpUrl(publicState.hotelMapUrl || '');
   const hasAddress = Boolean((publicState.hotelAddress || '').trim());
   const hasEmail = Boolean((publicState.hotelEmail || '').trim());
@@ -202,7 +206,7 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
         </div>
 
         {/* Contact & Location Bar (Exact 2-column CSS grid) */}
-        {(hasAddress || phones.length > 0 || hasEmail || hasMap) && (
+        {(hasAddress || phones.length > 0 || hasEmail || hasMap || hasWhatsappCall) && (
           <div className="hotel-public-bar">
             <div className="hotel-public-right">
               {hasAddress && (
@@ -229,16 +233,33 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
             </div>
 
             <div className="hotel-public-left">
-              {hasMap && (
-                <a
-                  href={publicState.hotelMapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hotel-map-btn-cell btn-grad-primary px-3.5 py-2 text-xs font-bold shadow-sm no-underline"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{t.publicHotelLocationBtn}</span>
-                </a>
+              {(hasWhatsappCall || hasMap) && (
+                <div className="hotel-map-btn-cell flex items-center justify-center sm:justify-end gap-2">
+                  {hasWhatsappCall && (
+                    <a
+                      href={whatsappDirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t.publicWhatsappCallBtn}
+                      aria-label={t.publicWhatsappCallBtn}
+                      className="btn-grad-success w-10 h-9 p-0 inline-flex items-center justify-center shadow-sm no-underline"
+                    >
+                      <Headset className="w-4 h-4" />
+                    </a>
+                  )}
+                  {hasMap && (
+                    <a
+                      href={publicState.hotelMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t.publicHotelLocationBtn}
+                      aria-label={t.publicHotelLocationBtn}
+                      className="btn-grad-primary w-10 h-9 p-0 inline-flex items-center justify-center shadow-sm no-underline"
+                    >
+                      <MapPin className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
               )}
               {hasEmail && (
                 <a href={`mailto:${publicState.hotelEmail}`} className="hotel-email-line">
@@ -416,16 +437,33 @@ export const PublicHomeView: React.FC<Props> = ({ publicState, onGoToLogin }) =>
             </div>
 
             <div className="px-5 py-3 border-t border-[var(--theme-border-soft)] flex items-center justify-between flex-wrap gap-2">
-              {hasMap ? (
-                <a
-                  href={publicState.hotelMapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-grad-primary px-3.5 py-2 text-xs font-bold no-underline"
-                >
-                  <MapPin className="w-4 h-4" />
-                  <span>{t.publicHotelLocationBtn}</span>
-                </a>
+              {hasWhatsappCall || hasMap ? (
+                <div className="flex items-center gap-2">
+                  {hasWhatsappCall && (
+                    <a
+                      href={whatsappDirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t.publicWhatsappCallBtn}
+                      aria-label={t.publicWhatsappCallBtn}
+                      className="btn-grad-success w-10 h-9 p-0 inline-flex items-center justify-center shadow-sm no-underline"
+                    >
+                      <Headset className="w-4 h-4" />
+                    </a>
+                  )}
+                  {hasMap && (
+                    <a
+                      href={publicState.hotelMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t.publicHotelLocationBtn}
+                      aria-label={t.publicHotelLocationBtn}
+                      className="btn-grad-primary w-10 h-9 p-0 inline-flex items-center justify-center shadow-sm no-underline"
+                    >
+                      <MapPin className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
               ) : (
                 <span />
               )}

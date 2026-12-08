@@ -129,7 +129,7 @@ export function waitForAuthReady(): Promise<User | null> {
 
 export async function signInWithGoogle(): Promise<User> {
   if (!isFirebaseConfigured || !auth) {
-    throw new Error('قاعدة بيانات Firebase غير مربوطة بعد.');
+    throw new Error('قاعدة البيانات السحابية غير مربوطة بعد.');
   }
   const result = await signInWithPopup(auth, googleAuthProvider);
   return result.user;

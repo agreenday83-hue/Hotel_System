@@ -31,7 +31,7 @@ import type {
   UndoSnapshotPayload,
 } from '../types';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
-import { DocumentLangSelector } from './ShellComponents';
+import { DocumentLangSelector, ProgramIconImg } from './ShellComponents';
 
 /* 1. Transfer Occupied Guest Modal */
 export const TransferGuestModal: React.FC<{
@@ -854,6 +854,9 @@ export const HotelMapModal: React.FC<{
               );
             })}
           </div>
+          <div className="text-center mt-4 pt-2 border-t border-slate-300">
+            <ProgramIconImg className="program-footer-icon mx-auto" />
+          </div>
         </div>
       </div>
     </>
@@ -1040,6 +1043,9 @@ export const CompanyGroupReportModal: React.FC<{
             <div className="border border-emerald-700 rounded-lg p-2 bg-emerald-50 text-emerald-900 tabular-nums">
               {docI18n.t.printGrandTotalLine} {grandTotalAmount.toLocaleString()} {docI18n.t.currencyIqd}
             </div>
+          </div>
+          <div className="text-center mt-4 pt-2 border-t border-slate-300">
+            <ProgramIconImg className="program-footer-icon mx-auto" />
           </div>
         </div>
       </div>
@@ -1349,6 +1355,9 @@ export const ArchivedGroupsModal: React.FC<{
                 {docI18n.t.archGrandTotalShort} {captureData.grandTotalAmount.toLocaleString()}{' '}
                 {docI18n.t.currencyIqd}
               </div>
+            </div>
+            <div className="text-center mt-4 pt-2 border-t border-slate-300">
+              <ProgramIconImg className="program-footer-icon mx-auto" />
             </div>
           </div>
         </div>

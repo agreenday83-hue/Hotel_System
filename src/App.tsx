@@ -281,7 +281,9 @@ export default function App() {
     const modeClass =
       payload.kind === 'hotel_map'
         ? 'printing-hotel-status-a4'
-        : payload.kind === 'checkout_report' || payload.kind === 'group_report'
+        : payload.kind === 'checkout_report' ||
+            payload.kind === 'group_report' ||
+            payload.kind === 'employee_profits_report'
           ? 'printing-revenue-table'
           : '';
     document.body.classList.remove('printing-hotel-status-a4', 'printing-revenue-table');

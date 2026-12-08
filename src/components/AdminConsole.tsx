@@ -305,24 +305,42 @@ export const AdminConsole: React.FC<Props> = ({
     try {
       const fbData = await api.getAdminFirebaseData();
       const mapByEmp = new Map<string, EmployeeProfitRow>();
+      const canonicalByLower = new Map<string, string>();
 
       appState.employees.forEach((emp) => {
-        mapByEmp.set(emp.name, {
-          employeeName: emp.name,
+        const cleanName = emp.name.trim();
+        if (!cleanName) return;
+        canonicalByLower.set(cleanName.toLowerCase(), cleanName);
+        mapByEmp.set(cleanName, {
+          employeeName: cleanName,
           operationsCount: 0,
           totalAmount: 0,
         });
       });
 
+      const extractActorName = (raw: string): string => {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return '';
+        const lastStep = trimmed.includes('➔')
+          ? trimmed.split('➔').map((s) => s.trim()).filter(Boolean).pop() || ''
+          : trimmed;
+        const parenIdx = lastStep.indexOf('(');
+        return (parenIdx > 0 ? lastStep.slice(0, parenIdx) : lastStep).trim();
+      };
+
       const fromMs = new Date(`${empRepFrom}T00:00:00`).getTime();
       const toMs = new Date(`${empRepTo}T23:59:59.999`).getTime();
 
       (fbData.archive || []).forEach((item) => {
-        const actor = String(item.checkedOutBy || item.lastModifiedBy || '').trim();
-        if (!actor || actor.toUpperCase() === 'ADMIN') return;
+        const rawActor = extractActorName(item.checkedOutBy) || extractActorName(item.lastModifiedBy);
+        if (!rawActor) return;
+        const lowerActor = rawActor.toLowerCase();
+        if (lowerActor === 'admin' || rawActor === 'النظام') return;
 
-        const dateCandidate = String(item.toDate || item.fromDate || '').slice(0, 10);
-        if (dateCandidate) {
+        const dateCandidate = String(
+          item.checkoutDay || item.toDate || item.fromDate || ''
+        ).slice(0, 10);
+        if (dateCandidate && /^\d{4}-\d{2}-\d{2}$/.test(dateCandidate)) {
           const itemMs = new Date(`${dateCandidate}T12:00:00`).getTime();
           if (!Number.isNaN(itemMs) && (itemMs < fromMs || itemMs > toMs)) {
             return;
@@ -336,14 +354,15 @@ export const AdminConsole: React.FC<Props> = ({
               ? item.totalAmount
               : 0;
 
-        const existing = mapByEmp.get(actor) || {
-          employeeName: actor,
+        const canonicalName = canonicalByLower.get(lowerActor) || rawActor;
+        const existing = mapByEmp.get(canonicalName) || {
+          employeeName: canonicalName,
           operationsCount: 0,
           totalAmount: 0,
         };
         existing.operationsCount += 1;
         existing.totalAmount += amt;
-        mapByEmp.set(actor, existing);
+        mapByEmp.set(canonicalName, existing);
       });
 
       setEmpProfitsRows(Array.from(mapByEmp.values()));
@@ -791,7 +810,7 @@ export const AdminConsole: React.FC<Props> = ({
             className="btn-grad-info px-4 py-2 min-h-[40px] text-xs whitespace-nowrap"
           >
             <Database className="w-4 h-4" />
-            <span>البيانات وتتبع العمليات</span>
+            <span>{t.adminFirebaseDataBtn}</span>
           </button>
           <button
             type="button"
@@ -914,7 +933,7 @@ export const AdminConsole: React.FC<Props> = ({
               onClick={() => setShowEmpProfits((v) => !v)}
               className="btn-grad-info w-full py-2 text-xs"
             >
-              <span>أرباح الموظفين</span>
+              <span>{t.printEmpProfitsHeader}</span>
             </button>
 
             {showEmpProfits && (
@@ -969,7 +988,18 @@ export const AdminConsole: React.FC<Props> = ({
                     <>
                       <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={() =>
+                          onPrint({
+                            kind: 'employee_profits_report',
+                            lang: docLang,
+                            brand,
+                            fromDate: empRepFrom,
+                            toDate: empRepTo,
+                            rows: empProfitsRows,
+                            grandTotalCount: empProfitsTotals.count,
+                            grandTotalAmount: empProfitsTotals.amount,
+                          })
+                        }
                         className="btn-grad-secondary flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                       >
                         <Printer className="w-3.5 h-3.5" />
@@ -977,13 +1007,41 @@ export const AdminConsole: React.FC<Props> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          captureElementToPngAndShare(
+                        onClick={async () => {
+                          const ok = await captureElementToPngAndShare(
                             empProfitsCaptureRef.current,
                             `employee-profits-${empRepFrom}-to-${empRepTo}.png`,
-                            appState.hotelPhone
-                          )
-                        }
+                            appState.hotelPhone,
+                            {
+                              brand,
+                              lang: docLang,
+                              logoOnly: true,
+                              title: docI18n.t.printEmpProfitsHeader,
+                              subtitle: docI18n.tf('printPeriodLine', {
+                                from: empRepFrom,
+                                to: empRepTo,
+                              }),
+                              headers: [
+                                docI18n.t.printColEmployee,
+                                docI18n.t.printColOperations,
+                                docI18n.t.printColAmount,
+                              ],
+                              rows: empProfitsRows.map((row) => [
+                                row.employeeName,
+                                String(row.operationsCount),
+                                `${row.totalAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
+                              ]),
+                              footerRow: [
+                                docI18n.t.printGrandTotalLabel,
+                                String(empProfitsTotals.count),
+                                `${empProfitsTotals.amount.toLocaleString()} ${docI18n.t.currencyDinar}`,
+                              ],
+                            }
+                          );
+                          if (!ok) {
+                            showAlert(t.error, t.errGenericOp, 'error');
+                          }
+                        }}
                         className="btn-grad-success flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -994,14 +1052,18 @@ export const AdminConsole: React.FC<Props> = ({
                 </div>
 
                 {empProfitsRows && (
+                  <DocumentLangSelector value={docLang} onChange={setDocLang} compact />
+                )}
+
+                {empProfitsRows && (
                   <>
                     <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
                       <table className="w-full text-center text-xs">
                         <thead className="bg-[#0f172a] text-white">
                           <tr>
-                            <th className="py-2 px-2">الموظف</th>
-                            <th className="py-2 px-2">العمليات</th>
-                            <th className="py-2 px-2">المبلغ</th>
+                            <th className="py-2 px-2">{t.printColEmployee}</th>
+                            <th className="py-2 px-2">{t.printColOperations}</th>
+                            <th className="py-2 px-2">{t.printColAmount}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--theme-border-soft)]">
@@ -1043,16 +1105,17 @@ export const AdminConsole: React.FC<Props> = ({
                         <UnifiedPrintHeader
                           lang={docLang}
                           brand={brand}
-                          title="أرباح الموظفين"
+                          title={docI18n.t.printEmpProfitsHeader}
                           subtitle={docI18n.tf('printPeriodLine', { from: empRepFrom, to: empRepTo })}
                           compact
+                          logoOnly
                         />
                         <table className="w-full border-collapse text-xs text-center">
                           <thead>
                             <tr className="bg-slate-900 text-white">
-                              <th className="p-2 border border-slate-900">الموظف</th>
-                              <th className="p-2 border border-slate-900">العمليات</th>
-                              <th className="p-2 border border-slate-900">المبلغ</th>
+                              <th className="p-2 border border-slate-900">{docI18n.t.printColEmployee}</th>
+                              <th className="p-2 border border-slate-900">{docI18n.t.printColOperations}</th>
+                              <th className="p-2 border border-slate-900">{docI18n.t.printColAmount}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1084,6 +1147,9 @@ export const AdminConsole: React.FC<Props> = ({
                             </tr>
                           </tfoot>
                         </table>
+                        <div className="text-center mt-4 pt-2 border-t border-slate-300">
+                          <ProgramIconImg className="program-footer-icon mx-auto" />
+                        </div>
                       </div>
                     </div>
                   </>
@@ -1171,13 +1237,44 @@ export const AdminConsole: React.FC<Props> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          captureElementToPngAndShare(
+                        onClick={async () => {
+                          const ok = await captureElementToPngAndShare(
                             reportCaptureRef.current,
                             `revenue-${repFrom}-to-${repTo}.png`,
-                            appState.hotelPhone
-                          )
-                        }
+                            appState.hotelPhone,
+                            {
+                              brand,
+                              lang: docLang,
+                              logoOnly: true,
+                              title: docI18n.t.printCheckoutHeader,
+                              subtitle: docI18n.tf('printPeriodLine', { from: repFrom, to: repTo }),
+                              summaryBoxes: reportData.paymentSummary
+                                ? PAYMENT_KEYS.map((k) => ({
+                                    label: docI18n.trPayment(k),
+                                    value: `${(reportData.paymentSummary?.[k] || 0).toLocaleString()} ${docI18n.t.currencyIqd}`,
+                                  }))
+                                : undefined,
+                              headers: [
+                                docI18n.t.adminColRoomShort,
+                                docI18n.t.adminColOccShort,
+                                docI18n.t.adminColAmtShort,
+                              ],
+                              rows: reportData.rooms.map((row) => [
+                                row.room,
+                                String(row.count),
+                                `${row.totalAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
+                              ]),
+                              footerRow: [
+                                docI18n.t.adminTotalShort,
+                                String(reportData.grandTotalCount),
+                                `${reportData.grandTotalAmount.toLocaleString()} ${docI18n.t.currencyDinar}`,
+                              ],
+                            }
+                          );
+                          if (!ok) {
+                            showAlert(t.error, t.errGenericOp, 'error');
+                          }
+                        }}
                         className="btn-grad-success flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -1260,6 +1357,7 @@ export const AdminConsole: React.FC<Props> = ({
                           title={docI18n.t.printCheckoutHeader}
                           subtitle={docI18n.tf('printPeriodLine', { from: repFrom, to: repTo })}
                           compact
+                          logoOnly
                         />
                         {reportData.paymentSummary && (
                           <div className="grid grid-cols-6 gap-2 mb-4 text-center text-[11px]">
@@ -1318,6 +1416,9 @@ export const AdminConsole: React.FC<Props> = ({
                             </tr>
                           </tfoot>
                         </table>
+                        <div className="text-center mt-4 pt-2 border-t border-slate-300">
+                          <ProgramIconImg className="program-footer-icon mx-auto" />
+                        </div>
                       </div>
                     </div>
                   </>

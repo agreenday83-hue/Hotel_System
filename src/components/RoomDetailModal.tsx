@@ -36,7 +36,7 @@ import type {
   UserRole,
 } from '../types';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
-import { DocumentLangSelector } from './ShellComponents';
+import { DocumentLangSelector, ProgramIconImg } from './ShellComponents';
 
 interface Props {
   room: RoomData | null;
@@ -1330,7 +1330,6 @@ export const RoomDetailModal: React.FC<Props> = ({
                   title={docI18n.t.rmReceiptModalTitle}
                   serial={receiptSerial}
                   compact
-                  logoOnly
                 />
                 <div className="divide-y divide-dotted divide-slate-300 text-xs">
                   {receiptRows.map((row) => (
@@ -1342,12 +1341,15 @@ export const RoomDetailModal: React.FC<Props> = ({
                     </div>
                   ))}
                 </div>
-                <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500">
-                  {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
-                  {new Date().toLocaleTimeString(docI18n.dateLocale, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500 space-y-1">
+                  <ProgramIconImg brand={brand} className="program-footer-icon mx-auto" />
+                  <div>
+                    {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
+                    {new Date().toLocaleTimeString(docI18n.dateLocale, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1374,6 +1376,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                       docI18n.dateLocale,
                       { hour: '2-digit', minute: '2-digit' }
                     )}`,
+                    showHeaderQrs: true,
                     fileName: `receipt-room-${room.number}.png`,
                     whatsappPhone: phone,
                   });
@@ -1636,12 +1639,15 @@ export const RoomDetailModal: React.FC<Props> = ({
                     </div>
                   ))}
                 </div>
-                <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500">
-                  {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
-                  {new Date().toLocaleTimeString(docI18n.dateLocale, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                <div className="text-center border-t border-slate-200 mt-3 pt-2 text-[11px] text-slate-500 space-y-1">
+                  <ProgramIconImg brand={brand} className="program-footer-icon mx-auto" />
+                  <div>
+                    {new Date().toLocaleDateString(docI18n.dateLocale)} -{' '}
+                    {new Date().toLocaleTimeString(docI18n.dateLocale, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

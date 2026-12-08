@@ -140,7 +140,7 @@ const ar = {
   errDbQuota: 'تم تجاوز الحد اليومي للبيانات. حاول لاحقاً.',
   errPopupBlocked: 'المتصفح حجب نافذة Google. اسمح بالنوافذ المنبثقة.',
   errPopupClosed: 'تم إغلاق نافذة الدخول قبل الإتمام.',
-  errUnauthorizedDomain: 'النطاق غير مضاف في النطاقات المصرح بها بـ Firebase Auth.',
+  errUnauthorizedDomain: 'النطاق غير مضاف في النطاقات المصرح بها للمصادقة.',
   errNetworkFailed: 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة.',
   errGenericOp: 'تعذر إتمام العملية.',
 
@@ -199,6 +199,7 @@ const ar = {
   publicLogoAlt: 'شعار الفندق',
   publicWelcomeWish: 'نتمنى لكم إقامة سعيدة',
   publicHotelLocationBtn: 'موقع الفندق',
+  publicWhatsappCallBtn: 'اتصال واتساب الفندق',
   publicWelcomeDefaultTitle: 'مرحباً بكم',
   publicHotelPhotoAlt: 'صورة الفندق {index}',
   publicPrevSlide: 'السابق',
@@ -316,6 +317,9 @@ const ar = {
   printColOccCount: 'الإشغالات',
   printColAmount: 'المبلغ',
   printGrandTotalLabel: 'الإجمالي الكلي',
+  printEmpProfitsHeader: 'تقرير إيرادات الموظفين',
+  printColEmployee: 'الموظف',
+  printColOperations: 'العمليات',
 
   // RoomDetailModal
   rmDetailsHeader: 'غرفة {room} ({status})',
@@ -644,7 +648,7 @@ const ar = {
   auditCatExtend: 'تمديد',
   auditCatCheckout: 'إخلاء',
   auditCatBooking: 'حجز',
-  auditModalTitle: 'سجلات Firebase والتتبع',
+  auditModalTitle: 'سجلات البيانات والتتبع',
   auditModalSubtitle: 'تتبع التسكين والتمديد والإخلاء والحجوزات (مخزنة بالعربية)',
   auditProjectLabel: 'المشروع:',
   auditHotelIdLabel: 'المعرف:',
@@ -801,7 +805,7 @@ const en: TranslationDict = {
   errDbQuota: 'Daily quota exceeded. Try again later.',
   errPopupBlocked: 'Popup blocked by browser. Allow popups.',
   errPopupClosed: 'Sign-in window closed early.',
-  errUnauthorizedDomain: 'Domain not authorized in Firebase Auth.',
+  errUnauthorizedDomain: 'Domain is not in the authorized authentication list.',
   errNetworkFailed: 'No internet connection.',
   errGenericOp: 'Operation failed.',
 
@@ -857,6 +861,7 @@ const en: TranslationDict = {
   publicLogoAlt: 'Hotel Logo',
   publicWelcomeWish: 'We wish you a pleasant stay',
   publicHotelLocationBtn: 'Location',
+  publicWhatsappCallBtn: 'Call Hotel WhatsApp',
   publicWelcomeDefaultTitle: 'Welcome',
   publicHotelPhotoAlt: 'Hotel Photo {index}',
   publicPrevSlide: 'Prev',
@@ -971,6 +976,9 @@ const en: TranslationDict = {
   printColOccCount: 'Stays',
   printColAmount: 'Amount',
   printGrandTotalLabel: 'Grand Total',
+  printEmpProfitsHeader: 'Employee Revenues Report',
+  printColEmployee: 'Employee',
+  printColOperations: 'Operations',
 
   rmDetailsHeader: 'Room {room} ({status})',
   rmMaintLongBanner: 'Under maintenance — check-in disabled (edit in Admin).',
@@ -1165,7 +1173,7 @@ const en: TranslationDict = {
   archGrandTotalShort: 'Sum:',
 
   adminHeaderTitle: 'Staff & Rooms',
-  adminFirebaseDataBtn: 'Firebase Data',
+  adminFirebaseDataBtn: 'Operations & Data',
   adminBackToRoomsBtn: 'Rooms',
   adminControlFallback: 'Admin Panel',
   adminEmployeesTitle: 'Staff',
@@ -1294,7 +1302,7 @@ const en: TranslationDict = {
   auditCatExtend: 'Extend',
   auditCatCheckout: 'Check-out',
   auditCatBooking: 'Booking',
-  auditModalTitle: 'Firebase Audit & Data',
+  auditModalTitle: 'Operations & Audit Data',
   auditModalSubtitle: 'Track check-ins, extensions, check-outs & bookings (stored in Arabic)',
   auditProjectLabel: 'Project:',
   auditHotelIdLabel: 'ID:',
@@ -1328,7 +1336,7 @@ const en: TranslationDict = {
   auditNoRooms: 'No matching rooms.',
   auditCompanyShort: 'Co:',
   auditFetchErrTitle: 'Load Failed',
-  auditFetchErrFallback: 'Could not read Firebase data.',
+  auditFetchErrFallback: 'Could not read records data.',
   csvLogHeaders: 'Time|Action|Category|Actor|Role|Target|Details',
   csvArchiveHeaders:
     'Room|Type|Guest|Company|Phone|From|To|Nights|Total|Paid|Payment|Out By|Trail',
@@ -1447,7 +1455,7 @@ const ckb: TranslationDict = {
   errDbQuota: 'سنووری ڕۆژانە تێپەڕی. دواتر هەوڵبدە.',
   errPopupBlocked: 'وێبگەڕ پەنجەرەی بلۆک کرد. ڕێگە بدە.',
   errPopupClosed: 'پەنجەرەی چوونەژوورەوە پێش تەواوبوون داخرا.',
-  errUnauthorizedDomain: 'دۆمەین لە Firebase Auth ڕێگەپێنەدراوە.',
+  errUnauthorizedDomain: 'دۆمەین لە لیستی ڕێگەپێدراوی چوونەژوورەوەدا نییە.',
   errNetworkFailed: 'هێڵی ئینتەرنێت نییە.',
   errGenericOp: 'کردارەکە سەرکەوتوو نەبوو.',
 
@@ -1503,6 +1511,7 @@ const ckb: TranslationDict = {
   publicLogoAlt: 'لۆگۆی هۆتێل',
   publicWelcomeWish: 'هیوای مانەوەیەکی خۆش',
   publicHotelLocationBtn: 'شوێن',
+  publicWhatsappCallBtn: 'پەیوەندی واتساپی هۆتێل',
   publicWelcomeDefaultTitle: 'بەخێربێن',
   publicHotelPhotoAlt: 'وێنەی هۆتێل {index}',
   publicPrevSlide: 'پێشوو',
@@ -1617,6 +1626,9 @@ const ckb: TranslationDict = {
   printColOccCount: 'مانەوەکان',
   printColAmount: 'بڕ',
   printGrandTotalLabel: 'سەرجەمی گشتی',
+  printEmpProfitsHeader: 'ڕاپۆرتی داهاتی کارمەندان',
+  printColEmployee: 'کارمەند',
+  printColOperations: 'کردارەکان',
 
   rmDetailsHeader: 'ژووری {room} ({status})',
   rmMaintLongBanner: 'لە چاککردنەوەدایە — تۆمارکردن ڕاگیراوە (لە بەڕێوەبردن دەگۆڕدرێت).',
@@ -1811,7 +1823,7 @@ const ckb: TranslationDict = {
   archGrandTotalShort: 'سەرجەم:',
 
   adminHeaderTitle: 'بەڕێوەبردنی ستاف و ژوور',
-  adminFirebaseDataBtn: 'داتای Firebase',
+  adminFirebaseDataBtn: 'داتای سیستم',
   adminBackToRoomsBtn: 'ژوورەکان',
   adminControlFallback: 'بەڕێوەبردن',
   adminEmployeesTitle: 'کارمەندان',
@@ -1940,7 +1952,7 @@ const ckb: TranslationDict = {
   auditCatExtend: 'درێژکردنەوە',
   auditCatCheckout: 'دەرچوون',
   auditCatBooking: 'حجز',
-  auditModalTitle: 'داتای Firebase و تۆمار',
+  auditModalTitle: 'داتای سیستم و تۆمار',
   auditModalSubtitle: 'تۆماری مانەوە، درێژکردنەوە، دەرچوون و حجز (بە عەرەبی)',
   auditProjectLabel: 'پڕۆژە:',
   auditHotelIdLabel: 'ناسنامە:',
@@ -2093,7 +2105,7 @@ const kmr: TranslationDict = {
   errDbQuota: 'سنۆرێ ڕۆژانە تێپەڕی. پاشتر هەولبدە.',
   errPopupBlocked: 'وێبگەڕی پەنجەرە گرت. رێکێ بدە.',
   errPopupClosed: 'پەنجەرا چووناژوور زوو هاتە گرتن.',
-  errUnauthorizedDomain: 'دۆمەین د Firebase Auth دا ڕێپێدای نینە.',
+  errUnauthorizedDomain: 'دۆمەین د لیستا ڕێپێدای یا چووناژوور دا نینە.',
   errNetworkFailed: 'ئینتەرنێت نینە.',
   errGenericOp: 'کریار سەرکەفتی نەبوو.',
 
@@ -2149,6 +2161,7 @@ const kmr: TranslationDict = {
   publicLogoAlt: 'لۆگۆیا هۆتێلێ',
   publicWelcomeWish: 'هیڤیا مانەوەیەکا خۆش',
   publicHotelLocationBtn: 'جهـ',
+  publicWhatsappCallBtn: 'پەیوەندیا واتساپێ هۆتێلێ',
   publicWelcomeDefaultTitle: 'بخێرهاتن',
   publicHotelPhotoAlt: 'وێنێ هۆتێلێ {index}',
   publicPrevSlide: 'بەرێ',
@@ -2263,6 +2276,9 @@ const kmr: TranslationDict = {
   printColOccCount: 'مانەوە',
   printColAmount: 'بڕ',
   printGrandTotalLabel: 'سەرجەمێ گشتی',
+  printEmpProfitsHeader: 'ڕاپۆرتا داهاتێ فەرمانبەران',
+  printColEmployee: 'فەرمانبەر',
+  printColOperations: 'کریار',
 
   rmDetailsHeader: 'ژوورا {room} ({status})',
   rmMaintLongBanner: 'د سەخبێریێ دایە — ئاکنجیکرن ڕاگرتیە (ژ بڕێڤەبەریێ دهێتە گوهۆڕین).',
@@ -2457,7 +2473,7 @@ const kmr: TranslationDict = {
   archGrandTotalShort: 'کۆ:',
 
   adminHeaderTitle: 'بڕێڤەبرنا ستاف و ژووران',
-  adminFirebaseDataBtn: 'داتایێن Firebase',
+  adminFirebaseDataBtn: 'داتایێن سیستەمی',
   adminBackToRoomsBtn: 'ژوور',
   adminControlFallback: 'بڕێڤەبەری',
   adminEmployeesTitle: 'فەرمانبەر',
@@ -2586,7 +2602,7 @@ const kmr: TranslationDict = {
   auditCatExtend: 'درێژکرن',
   auditCatCheckout: 'دەرکەفتن',
   auditCatBooking: 'گرتن',
-  auditModalTitle: 'داتایێن Firebase و تۆمار',
+  auditModalTitle: 'داتایێن سیستەمی و تۆمار',
   auditModalSubtitle: 'تۆمارا مانەوە، درێژکرن، دەرکەفتن و گرتن (ب عەرەبی)',
   auditProjectLabel: 'پڕۆژە:',
   auditHotelIdLabel: 'ناسنامە:',
@@ -2732,10 +2748,10 @@ export function getI18nForLang(lang: AppLanguage) {
 }
 
 const EXACT_ERROR_MAP: Record<string, { en: string; ckb: string; kmr: string }> = {
-  'قاعدة بيانات Firebase غير مربوطة بعد.': {
-    en: 'Firebase database is not configured yet.',
-    ckb: 'بنکەدراوەی Firebase هێشتا نەبەستراوەتەوە.',
-    kmr: 'بنگەهێ داتایان یێ Firebase هێشتا نەهاتیە گرێدان.',
+  'قاعدة البيانات السحابية غير مربوطة بعد.': {
+    en: 'Cloud database is not configured yet.',
+    ckb: 'بنکەدراوەی هەوری هێشتا نەبەستراوەتەوە.',
+    kmr: 'بنگەهێ داتایان یێ هەوری هێشتا نەهاتیە گرێدان.',
   },
   'هذه العملية متاحة للمدير فقط.': {
     en: 'This action is restricted to Admin only.',
