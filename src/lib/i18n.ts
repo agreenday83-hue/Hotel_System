@@ -513,7 +513,7 @@ const ar = {
 
   // AdminConsole
   adminHeaderTitle: 'إدارة الموظفين والغرف',
-  adminFirebaseDataBtn: 'بيانات Firebase',
+  adminFirebaseDataBtn: 'البيانات وتتبع العمليات',
   adminBackToRoomsBtn: 'لوحة الغرف',
   adminControlFallback: 'لوحة الإدارة',
   adminEmployeesTitle: 'الموظفون',
