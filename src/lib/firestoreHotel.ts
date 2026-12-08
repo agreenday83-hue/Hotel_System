@@ -206,10 +206,41 @@ function readHotelIdFromUrl(): string {
   if (typeof window === 'undefined') return '';
   try {
     const val = new URLSearchParams(window.location.search).get('hotel') || '';
-    return isValidTenantId(val) ? val : '';
+    if (isValidTenantId(val)) return val;
+    const pathMatch = window.location.pathname.match(/^\/(?:h|hotel)\/([a-zA-Z0-9_-]{1,128})\/?$/);
+    if (pathMatch && isValidTenantId(pathMatch[1])) return pathMatch[1];
+    return '';
   } catch {
     return '';
   }
+}
+
+export function clearHotelFromBrowserUrl(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    if (url.searchParams.has('hotel')) {
+      url.searchParams.delete('hotel');
+      changed = true;
+    }
+    if (/^\/(?:h|hotel)\/[a-zA-Z0-9_-]{1,128}\/?$/.test(url.pathname)) {
+      url.pathname = '/';
+      changed = true;
+    }
+    if (changed) {
+      const next = url.pathname + (url.search ? url.search : '') + (url.hash || '');
+      window.history.replaceState(null, '', next || '/');
+    }
+  } catch {
+    // ignore history errors
+  }
+}
+
+export function resetActiveHotelSelection(): void {
+  clearActiveSessionToken();
+  clearSavedHotelId();
+  clearHotelFromBrowserUrl();
 }
 
 function saveActiveHotelId(hotelId: string): void {
@@ -583,6 +614,7 @@ export async function switchGoogleAccount(): Promise<{
 }> {
   clearActiveSessionToken();
   clearSavedHotelId();
+  clearHotelFromBrowserUrl();
   const user = await signInWithGoogle();
   if (user.emailVerified) {
     await ensureUserProfile(user.uid, user.email || '', user.displayName || '');

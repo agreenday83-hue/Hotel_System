@@ -47,6 +47,7 @@ import { api, authHelpers, clearAuthToken, setAuthToken, setOnSessionExpired } f
 import {
   computeStoredRoomPricing,
   extractFriendlyErrorMessage,
+  generateQrPngDataUrl,
   getEffectiveLogoSrc,
   getLocalTodayIso,
   getRoomDueStatus,
@@ -240,6 +241,31 @@ export default function App() {
     loadBootstrap();
   }, [loadBootstrap, showAlert]);
 
+  // Keep the browser URL synced with the active hotel's unique ?hotel= link
+  useEffect(() => {
+    const activeId = appState?.hotelId || publicState?.hotelId || '';
+    if (
+      !activeId ||
+      (view !== 'public' &&
+        view !== 'login' &&
+        view !== 'dashboard' &&
+        view !== 'admin' &&
+        view !== 'expired')
+    ) {
+      return;
+    }
+    try {
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.get('hotel') !== activeId) {
+        currentUrl.pathname = '/';
+        currentUrl.searchParams.set('hotel', activeId);
+        window.history.replaceState(null, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, [appState?.hotelId, publicState?.hotelId, view]);
+
   const handleTriggerPrint = useCallback((payload: PrintPayload) => {
     const modeClass =
       payload.kind === 'hotel_map'
@@ -324,13 +350,29 @@ export default function App() {
       });
       setAuthToken(res.token);
       setCurrentUser({ role: res.role, name: res.name });
-      setAppState(res.data);
+      let finalState = res.data;
+      const hotelUrl =
+        finalState.appWebUrl ||
+        (finalState.hotelId
+          ? `${window.location.origin}/?hotel=${encodeURIComponent(finalState.hotelId)}`
+          : '');
+      if (hotelUrl && !finalState.hotelBarcode) {
+        try {
+          const qr = generateQrPngDataUrl(hotelUrl, 240);
+          if (qr) {
+            finalState = await api.updateHotelSettings({ hotelBarcode: qr, removeBarcode: false });
+          }
+        } catch {
+          // non-fatal if barcode generation fails
+        }
+      }
+      setAppState(finalState);
       await refreshGoogleAuth();
       SoundFX.playOperation();
       setView('admin');
       showAlert(
         'مرحباً بكم',
-        'تم تفعيل النظام وحفظ إعدادات الفندق في السحابة مع فترة صلاحية مبدئية لمدة 15 يوماً.',
+        'تم تفعيل النظام وحفظ إعدادات الفندق في السحابة مع إنشاء رابط وباركود خاص بالفندق، وصلاحية مبدئية لمدة 15 يوماً.',
         'success'
       );
     } catch (err) {
@@ -445,6 +487,7 @@ export default function App() {
       appIcon: PROGRAM_ICON_URL,
       hotelBarcode: appState?.hotelBarcode || publicState?.hotelBarcode,
       hotelLocationQr: appState?.hotelLocationQr || publicState?.hotelLocationQr,
+      appWebUrl: appState?.appWebUrl || publicState?.appWebUrl,
     }),
     [appState, publicState]
   );
@@ -798,14 +841,27 @@ export default function App() {
                   <p className="text-xs text-[var(--theme-text-muted)]">
                     هذا الحساب غير مصرح له بإدارة هذا الفندق. اختر حساب المالك المعتمد.
                   </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleGoogleConnect(true)}
-                    className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
-                  >
-                    تبديل حساب Google
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleGoogleConnect(true)}
+                      className="btn-grad-primary w-full py-2.5 text-sm min-h-[46px]"
+                    >
+                      تبديل حساب Google
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        authHelpers.resetActiveHotelSelection();
+                        await loadBootstrap();
+                      }}
+                      className="btn-grad-secondary w-full py-2.5 text-xs min-h-[42px]"
+                    >
+                      الانتقال إلى فندقي / إنشاء فندق جديد
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleLoginSubmit} className="card-custom p-6 space-y-4 text-sm">

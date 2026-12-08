@@ -26,7 +26,15 @@ export const UnifiedPrintHeader: React.FC<{
     return String(brand.hotelLocationQr || '').trim();
   }, [brand.hotelMapUrl, brand.hotelLocationQr]);
 
-  const barcodeSrc = String(brand.hotelBarcode || '').trim();
+  const barcodeSrc = useMemo(() => {
+    const saved = String(brand.hotelBarcode || '').trim();
+    if (saved) return saved;
+    const webUrl = String(brand.appWebUrl || '').trim();
+    if (webUrl && isSafeHttpUrl(webUrl)) {
+      return generateQrPngDataUrl(webUrl, 160);
+    }
+    return '';
+  }, [brand.hotelBarcode, brand.appWebUrl]);
 
   if (logoOnly) {
     return (

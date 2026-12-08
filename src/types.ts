@@ -154,6 +154,7 @@ export interface HotelBrandInfo {
   hasCustomLogo?: boolean;
   hasCustomBarcode?: boolean;
   hasLocationQr?: boolean;
+  appWebUrl?: string;
 }
 
 export interface AppStateResponse extends HotelBrandInfo {
