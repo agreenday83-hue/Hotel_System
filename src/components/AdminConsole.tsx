@@ -47,7 +47,6 @@ import {
   DocumentLangSelector,
   HotelLogo,
   ProgramIconImg,
-  ThemeSwitcherButton,
 } from './ShellComponents';
 
 interface Props {
@@ -58,6 +57,12 @@ interface Props {
   onGoToDashboard: () => void;
   onPrint: (payload: PrintPayload) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
+}
+
+interface EmployeeProfitRow {
+  employeeName: string;
+  operationsCount: number;
+  totalAmount: number;
 }
 
 const ROOM_TYPES: RoomType[] = [
@@ -83,8 +88,6 @@ function firstDayOfMonthIso(): string {
 
 export const AdminConsole: React.FC<Props> = ({
   appState,
-  theme,
-  onThemeChange,
   onStateUpdated,
   onGoToDashboard,
   onPrint,
@@ -117,6 +120,13 @@ export const AdminConsole: React.FC<Props> = ({
   );
   const [currAdminPass, setCurrAdminPass] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
+
+  // Employee Profits Report
+  const [showEmpProfits, setShowEmpProfits] = useState(false);
+  const [empRepFrom, setEmpRepFrom] = useState(firstDayOfMonthIso());
+  const [empRepTo, setEmpRepTo] = useState(todayIso());
+  const [empProfitsRows, setEmpProfitsRows] = useState<EmployeeProfitRow[] | null>(null);
+  const empProfitsCaptureRef = useRef<HTMLDivElement>(null);
 
   // Inline Revenue Report (matching #checkoutReportSection in Index.html)
   const [showRevenueReport, setShowRevenueReport] = useState(false);
@@ -288,6 +298,75 @@ export const AdminConsole: React.FC<Props> = ({
       setBusy(false);
     }
   };
+
+  /* ==================== Employee Profits Report ==================== */
+  const handleRunEmployeeProfits = async () => {
+    if (!empRepFrom || !empRepTo) {
+      return showAlert(t.notice, t.adminWarnDateRange, 'warn');
+    }
+    setBusy(true);
+    try {
+      const fbData = await api.getAdminFirebaseData();
+      const mapByEmp = new Map<string, EmployeeProfitRow>();
+
+      appState.employees.forEach((emp) => {
+        mapByEmp.set(emp.name, {
+          employeeName: emp.name,
+          operationsCount: 0,
+          totalAmount: 0,
+        });
+      });
+
+      const fromMs = new Date(`${empRepFrom}T00:00:00`).getTime();
+      const toMs = new Date(`${empRepTo}T23:59:59.999`).getTime();
+
+      (fbData.archive || []).forEach((item) => {
+        const actor = String(item.checkedOutBy || item.lastModifiedBy || '').trim();
+        if (!actor || actor.toUpperCase() === 'ADMIN') return;
+
+        const dateCandidate = String(item.toDate || item.fromDate || '').slice(0, 10);
+        if (dateCandidate) {
+          const itemMs = new Date(`${dateCandidate}T12:00:00`).getTime();
+          if (!Number.isNaN(itemMs) && (itemMs < fromMs || itemMs > toMs)) {
+            return;
+          }
+        }
+
+        const amt =
+          typeof item.paidAmount === 'number'
+            ? item.paidAmount
+            : typeof item.totalAmount === 'number'
+              ? item.totalAmount
+              : 0;
+
+        const existing = mapByEmp.get(actor) || {
+          employeeName: actor,
+          operationsCount: 0,
+          totalAmount: 0,
+        };
+        existing.operationsCount += 1;
+        existing.totalAmount += amt;
+        mapByEmp.set(actor, existing);
+      });
+
+      setEmpProfitsRows(Array.from(mapByEmp.values()));
+    } catch (err) {
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const empProfitsTotals = useMemo(() => {
+    if (!empProfitsRows) return { count: 0, amount: 0 };
+    return empProfitsRows.reduce(
+      (acc, r) => ({
+        count: acc.count + r.operationsCount,
+        amount: acc.amount + r.totalAmount,
+      }),
+      { count: 0, amount: 0 }
+    );
+  }, [empProfitsRows]);
 
   /* ==================== Room Handlers ==================== */
   const handleAddRoom = async () => {
@@ -700,21 +779,23 @@ export const AdminConsole: React.FC<Props> = ({
     <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-5">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-soft)]">
-        <div>
-          <h4 className="text-xl font-extrabold mb-0.5">{t.adminHeaderTitle}</h4>
-          <div className="text-xs font-semibold text-[var(--theme-text-muted)]">
-            {appState.hotelName || t.adminControlFallback}
+        <div className="flex items-center gap-2.5">
+          <ProgramIconImg brand={brand} className="w-8 h-8 rounded-lg object-contain shrink-0" />
+          <div>
+            <h4 className="text-xl font-extrabold mb-0.5">{t.adminHeaderTitle}</h4>
+            <div className="text-xs font-semibold text-[var(--theme-text-muted)]">
+              {appState.hotelName || t.adminControlFallback}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />
           <button
             type="button"
             onClick={() => setShowFirebaseData(true)}
             className="btn-grad-info px-4 py-2 min-h-[40px] text-xs whitespace-nowrap"
           >
             <Database className="w-4 h-4" />
-            <span>{t.adminFirebaseDataBtn}</span>
+            <span>البيانات وتتبع العمليات</span>
           </button>
           <button
             type="button"
@@ -830,6 +911,189 @@ export const AdminConsole: React.FC<Props> = ({
             >
               {t.adminUpdateAdminPassBtn}
             </button>
+
+            {/* Employee Profits Report Toggle & Section */}
+            <button
+              type="button"
+              onClick={() => setShowEmpProfits((v) => !v)}
+              className="btn-grad-info w-full py-2 text-xs"
+            >
+              <span>أرباح الموظفين</span>
+            </button>
+
+            {showEmpProfits && (
+              <div className="mt-2 p-3 rounded-2xl border border-slate-300 dark:border-slate-600 bg-[var(--theme-surface-light)] space-y-3 shadow-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--theme-text-muted)] mb-1">
+                      {t.rmFromDateLabel}
+                    </label>
+                    <input
+                      type="date"
+                      value={empRepFrom}
+                      onChange={(e) => setEmpRepFrom(e.target.value)}
+                      className="hotel-input w-full px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--theme-text-muted)] mb-1">
+                      {t.rmToDateLabel}
+                    </label>
+                    <input
+                      type="date"
+                      value={empRepTo}
+                      onChange={(e) => setEmpRepTo(e.target.value)}
+                      className="hotel-input w-full px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-nowrap gap-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleRunEmployeeProfits}
+                    className="btn-grad-primary flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>{t.search}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmpProfitsRows(null);
+                      setShowEmpProfits(false);
+                    }}
+                    className="btn-grad-undo flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t.back}</span>
+                  </button>
+                  {empProfitsRows && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="btn-grad-secondary flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{t.print}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          captureElementToPngAndShare(
+                            empProfitsCaptureRef.current,
+                            `employee-profits-${empRepFrom}-to-${empRepTo}.png`,
+                            appState.hotelPhone
+                          )
+                        }
+                        className="btn-grad-success flex-1 min-w-0 py-1.5 px-1 text-[11px] whitespace-nowrap"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>{t.share}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {empProfitsRows && (
+                  <>
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
+                      <table className="w-full text-center text-xs">
+                        <thead className="bg-[#0f172a] text-white">
+                          <tr>
+                            <th className="py-2 px-2">الموظف</th>
+                            <th className="py-2 px-2">العمليات</th>
+                            <th className="py-2 px-2">المبلغ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--theme-border-soft)]">
+                          {empProfitsRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={3} className="py-4 text-[var(--theme-text-muted)]">
+                                {t.adminNoEmployees}
+                              </td>
+                            </tr>
+                          ) : (
+                            empProfitsRows.map((row) => (
+                              <tr key={row.employeeName}>
+                                <td className="py-2 px-2 font-bold">{row.employeeName}</td>
+                                <td className="py-2 px-2 tabular-nums">{row.operationsCount}</td>
+                                <td className="py-2 px-2 tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                                  {row.totalAmount.toLocaleString()}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                        <tfoot className="bg-slate-100 dark:bg-[#2b2f36] border-t-2 border-[#0f172a] font-extrabold">
+                          <tr>
+                            <td className="py-2 px-2">{t.printGrandTotalLabel}</td>
+                            <td className="py-2 px-2 text-[var(--theme-accent-primary)] text-sm tabular-nums">
+                              {empProfitsTotals.count}
+                            </td>
+                            <td className="py-2 px-2 text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
+                              {empProfitsTotals.amount.toLocaleString()}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    {/* Off-screen PNG capture for Employee Profits */}
+                    <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
+                      <div ref={empProfitsCaptureRef} dir={docI18n.dir} className="report-capture-card">
+                        <UnifiedPrintHeader
+                          lang={docLang}
+                          brand={brand}
+                          title="أرباح الموظفين"
+                          subtitle={docI18n.tf('printPeriodLine', { from: empRepFrom, to: empRepTo })}
+                          compact
+                        />
+                        <table className="w-full border-collapse text-xs text-center">
+                          <thead>
+                            <tr className="bg-slate-900 text-white">
+                              <th className="p-2 border border-slate-900">الموظف</th>
+                              <th className="p-2 border border-slate-900">العمليات</th>
+                              <th className="p-2 border border-slate-900">المبلغ</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {empProfitsRows.map((row) => (
+                              <tr key={row.employeeName}>
+                                <td className="p-2 border border-slate-300 font-bold">
+                                  {row.employeeName}
+                                </td>
+                                <td className="p-2 border border-slate-300 tabular-nums">
+                                  {row.operationsCount}
+                                </td>
+                                <td className="p-2 border border-slate-300 tabular-nums">
+                                  {row.totalAmount.toLocaleString()} {docI18n.t.currencyDinar}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-slate-200 font-extrabold">
+                              <td className="p-2 border border-slate-400">
+                                {docI18n.t.adminTotalShort}
+                              </td>
+                              <td className="p-2 border border-slate-400 tabular-nums">
+                                {empProfitsTotals.count}
+                              </td>
+                              <td className="p-2 border border-slate-400 tabular-nums">
+                                {empProfitsTotals.amount.toLocaleString()} {docI18n.t.currencyDinar}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
