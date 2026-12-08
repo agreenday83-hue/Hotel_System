@@ -39,10 +39,10 @@ import { RoomDetailModal } from './components/RoomDetailModal';
 import {
   AlertModal,
   type AlertState,
-  LanguageSwitcherButton,
+  HeaderLangAndThemeControls,
   OfflineIndicator,
+  ProgramIconImg,
   SystemFooter,
-  ThemeSwitcherButton,
 } from './components/ShellComponents';
 import { api, authHelpers, clearAuthToken, setAuthToken, setOnSessionExpired } from './lib/api';
 import { getSavedLanguage, translateBackendMessage, TRANSLATIONS, useI18n } from './lib/i18n';
@@ -595,20 +595,26 @@ export default function App() {
         {/* Top Banner */}
         <header className="banner mb-4">
           <div className="max-w-7xl mx-auto px-4 flex justify-between items-center flex-wrap gap-3">
-            <div className="min-w-0">
-              <h2 className="mb-0 text-xl sm:text-2xl font-extrabold tracking-tight truncate">
-                {activeHotelName}
-              </h2>
-              {currentUser && (
-                <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-white/12 border border-white/15 px-2 py-0.5 text-[11px] font-bold text-sky-100">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>{currentUser.role === 'ADMIN' ? t.loginAdminLabel : currentUser.name}</span>
-                </div>
-              )}
+            <div className="flex items-center gap-3 min-w-0">
+              <ProgramIconImg
+                brand={brand}
+                className="w-10 h-10 rounded-xl object-cover bg-[#0f172a] border border-white/25 shrink-0"
+              />
+              <div className="min-w-0">
+                <h2 className="mb-0 text-xl sm:text-2xl font-extrabold tracking-tight truncate">
+                  {activeHotelName}
+                </h2>
+                {currentUser && (
+                  <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-white/12 border border-white/15 px-2 py-0.5 text-[11px] font-bold text-sky-100">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span>{currentUser.role === 'ADMIN' ? t.loginAdminLabel : currentUser.name}</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center flex-wrap gap-2">
-              <LanguageSwitcherButton />
+              <HeaderLangAndThemeControls theme={theme} onThemeChange={setTheme} />
               {currentUser && (
                 <button
                   type="button"
@@ -982,7 +988,6 @@ export default function App() {
                     )}
                   </div>
                   <div className="flex justify-between items-center gap-2 flex-wrap">
-                    <ThemeSwitcherButton theme={theme} onChange={setTheme} />
                     <div className="flex items-center gap-2 flex-wrap">
                       {currentUser.role === 'ADMIN' && (
                         <button
