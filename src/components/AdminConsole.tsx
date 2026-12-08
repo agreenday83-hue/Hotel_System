@@ -776,8 +776,7 @@ export const AdminConsole: React.FC<Props> = ({
     <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-5">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-soft)]">
-        <div className="flex items-center gap-2.5">
-          <ProgramIconImg brand={brand} className="w-8 h-8 rounded-lg object-contain shrink-0" />
+      <div className="flex items-center gap-2.5">
           <div>
             <h4 className="text-xl font-extrabold mb-0.5">{t.adminHeaderTitle}</h4>
             <div className="text-xs font-semibold text-[var(--theme-text-muted)]">
