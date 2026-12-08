@@ -214,9 +214,77 @@ export const PWAInstallControl: React.FC<{
   );
 };
 
+const LanguageFlagIcon: React.FC<{ langId: import('../lib/i18n').AppLanguage }> = ({ langId }) => {
+  if (langId === 'ar') {
+    return (
+      <svg
+        viewBox="0 0 36 24"
+        className="w-7 h-[19px] rounded-[4px] border border-black/15 shadow-xs shrink-0"
+        aria-hidden="true"
+      >
+        <rect width="36" height="8" y="0" fill="#CE1126" />
+        <rect width="36" height="8" y="8" fill="#FFFFFF" />
+        <rect width="36" height="8" y="16" fill="#111111" />
+        <g fill="#007A3D">
+          <rect x="11" y="10.2" width="1.4" height="3.6" rx="0.5" />
+          <rect x="13.5" y="10.2" width="1.4" height="3.6" rx="0.5" />
+          <rect x="16" y="10.2" width="1.4" height="3.6" rx="0.5" />
+          <rect x="19" y="10.2" width="1.4" height="3.6" rx="0.5" />
+          <rect x="21.5" y="10.2" width="3.5" height="1.3" rx="0.5" />
+          <rect x="21.5" y="12.5" width="3.5" height="1.3" rx="0.5" />
+        </g>
+      </svg>
+    );
+  }
+  if (langId === 'en') {
+    return (
+      <svg
+        viewBox="0 0 36 24"
+        className="w-7 h-[19px] rounded-[4px] border border-black/15 shadow-xs shrink-0"
+        aria-hidden="true"
+      >
+        <rect width="36" height="24" fill="#012169" />
+        <path d="M0 0L36 24M36 0L0 24" stroke="#FFFFFF" strokeWidth="4.6" />
+        <path d="M0 0L36 24M36 0L0 24" stroke="#C8102E" strokeWidth="2.4" />
+        <path d="M18 0V24M0 12H36" stroke="#FFFFFF" strokeWidth="7" />
+        <path d="M18 0V24M0 12H36" stroke="#C8102E" strokeWidth="4" />
+      </svg>
+    );
+  }
+  // Kurdistan Region of Iraq flag for ckb & kmr
+  return (
+    <svg
+      viewBox="0 0 36 24"
+      className="w-7 h-[19px] rounded-[4px] border border-black/15 shadow-xs shrink-0"
+      aria-hidden="true"
+    >
+      <rect width="36" height="8" y="0" fill="#ED2024" />
+      <rect width="36" height="8" y="8" fill="#FFFFFF" />
+      <rect width="36" height="8" y="16" fill="#278E43" />
+      <g transform="translate(18 12)" fill="#FEBD11">
+        {Array.from({ length: 21 }).map((_, idx) => (
+          <polygon
+            key={idx}
+            points="0,-5.4 0.65,-2.3 -0.65,-2.3"
+            transform={`rotate(${(idx * 360) / 21})`}
+          />
+        ))}
+        <circle r="2.55" />
+      </g>
+    </svg>
+  );
+};
+
 export const LanguageSwitcherButton: React.FC = () => {
   const { lang, setLang, t } = useI18n();
   const [open, setOpen] = useState(false);
+
+  const labelByLang: Record<import('../lib/i18n').AppLanguage, string> = {
+    ar: t.langOptionAr,
+    en: t.langOptionEn,
+    ckb: t.langOptionCkb,
+    kmr: t.langOptionKmr,
+  };
 
   return (
     <>
@@ -267,17 +335,12 @@ export const LanguageSwitcherButton: React.FC = () => {
                         : 'border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-[var(--theme-text-main)] hover:border-blue-400/70'
                     }`}
                   >
-                    <span>{opt.nativeName}</span>
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        dir="ltr"
-                        className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[11px] font-bold"
-                      >
-                        {opt.badge}
-                      </span>
-                      <span className="w-4 flex items-center justify-center text-blue-600 dark:text-sky-400">
-                        {active ? <Check className="w-4 h-4" /> : null}
-                      </span>
+                    <span className="inline-flex items-center gap-3 min-w-0">
+                      <LanguageFlagIcon langId={opt.id} />
+                      <span className="truncate">{labelByLang[opt.id]}</span>
+                    </span>
+                    <span className="w-4 flex items-center justify-center text-blue-600 dark:text-sky-400 shrink-0">
+                      {active ? <Check className="w-4 h-4" /> : null}
                     </span>
                   </button>
                 );
