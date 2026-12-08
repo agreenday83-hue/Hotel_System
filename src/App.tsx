@@ -975,9 +975,9 @@ export default function App() {
           {/* Staff & Admin Room Dashboard (1:1 Index.html #dashboardView) */}
           {view === 'dashboard' && appState && currentUser && (
             <div className="max-w-7xl mx-auto px-3 sm:px-5 space-y-4">
-              {/* Control Panel */}
+            {/* Control Panel */}
               <div className="rooms-control-panel">
-                <div className="rooms-panel-top">
+                <div className="rooms-panel-top flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="font-extrabold text-xl mb-0">{t.dashTitle}</h4>
                     {searchQuery.trim() && (
@@ -987,6 +987,19 @@ export default function App() {
                       </span>
                     )}
                   </div>
+                  {currentUser.role === 'ADMIN' && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setView('admin')}
+                        className="modern-ctrl-btn btn-modern-admin-back px-4 min-h-[46px] text-sm whitespace-nowrap"
+                      >
+                        <Settings className="w-4 h-4" />
+                        <span>{t.dashAdminBtn}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
                   <div className="flex justify-between items-center gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                       {currentUser.role === 'ADMIN' && (
