@@ -36,7 +36,6 @@ import {
 import type {
   AppStateResponse,
   CheckoutReportResponse,
-  ColorTheme,
   HotelBrandInfo,
   RoomData,
   RoomType,
@@ -51,8 +50,6 @@ import {
 
 interface Props {
   appState: AppStateResponse;
-  theme: ColorTheme;
-  onThemeChange: (t: ColorTheme) => void;
   onStateUpdated: (next: AppStateResponse) => void;
   onGoToDashboard: () => void;
   onPrint: (payload: PrintPayload) => void;
