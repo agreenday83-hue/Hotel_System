@@ -430,16 +430,15 @@ export const ThemeSwitcherButton: React.FC<{
 
   return (
     <>
-      <div className="theme-toggle-bar" role="group" aria-label={t.themeAriaLabel}>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-[var(--theme-text-main)]"
-        >
-          <Palette className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
-          <span>{t.themeLabel}</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t.themeAriaLabel}
+        title={t.themeModalTitle}
+        className="btn bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl text-white w-[38px] h-[38px] p-0 shrink-0 inline-flex items-center justify-center transition cursor-pointer"
+      >
+        <Palette className="w-4 h-4" />
+      </button>
 
       {open && (
         <div
@@ -498,6 +497,16 @@ export const ThemeSwitcherButton: React.FC<{
     </>
   );
 };
+
+export const HeaderLangAndThemeControls: React.FC<{
+  theme: ColorTheme;
+  onThemeChange: (t: ColorTheme) => void;
+}> = ({ theme, onThemeChange }) => (
+  <div className="inline-flex items-center gap-1.5 shrink-0">
+    <LanguageSwitcherButton />
+    <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />
+  </div>
+);
 
 export interface AlertState {
   open: boolean;
