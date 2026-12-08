@@ -773,18 +773,18 @@ export const AdminConsole: React.FC<Props> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-5">
+    <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-5 text-start">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-soft)]">
-      <div className="flex items-center gap-2.5">
+      <div className="w-full flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-soft)] text-start">
+        <div className="flex items-center gap-2.5 text-start">
           <div>
-            <h4 className="text-xl font-extrabold mb-0.5">{t.adminHeaderTitle}</h4>
-            <div className="text-xs font-semibold text-[var(--theme-text-muted)]">
+            <h4 className="text-xl font-extrabold mb-0.5 text-start">{t.adminHeaderTitle}</h4>
+            <div className="text-xs font-semibold text-[var(--theme-text-muted)] text-start">
               {appState.hotelName || t.adminControlFallback}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => setShowFirebaseData(true)}
