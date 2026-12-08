@@ -357,6 +357,30 @@ export const DeveloperModal: React.FC<Props> = ({
 
               {activeTab === 'license' ? (
                 <form onSubmit={handleSaveExpiry} className="space-y-4">
+                  <div className="hotel-subtle-box p-3 text-xs flex items-center justify-between gap-2">
+                    <span className="font-bold text-[var(--theme-text-muted)]">الحالة الحالية:</span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-md font-extrabold text-white ${
+                        !isActive
+                          ? 'bg-rose-600'
+                          : expiryDate &&
+                              !Number.isNaN(new Date(`${expiryDate}T23:59:59.999`).getTime()) &&
+                              Date.now() > new Date(`${expiryDate}T23:59:59.999`).getTime()
+                            ? 'bg-amber-600'
+                            : 'bg-emerald-600'
+                      }`}
+                    >
+                      {!isActive
+                        ? 'متوقف'
+                        : !expiryDate
+                          ? 'مفتوح (بدون تاريخ انتهاء)'
+                          : !Number.isNaN(new Date(`${expiryDate}T23:59:59.999`).getTime()) &&
+                              Date.now() > new Date(`${expiryDate}T23:59:59.999`).getTime()
+                            ? `منتهي (${expiryDate})`
+                            : `مفعّل حتى ${expiryDate}`}
+                    </span>
+                  </div>
+
                   <label className="hotel-subtle-box flex items-center justify-between p-3 cursor-pointer">
                     <span className="text-sm font-bold">تفعيل النظام</span>
                     <input
@@ -368,15 +392,30 @@ export const DeveloperModal: React.FC<Props> = ({
                   </label>
 
                   <div>
-                    <label className="block text-xs font-bold mb-1.5">
-                      تاريخ انتهاء الترخيص (C1)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-xs font-bold">
+                        تاريخ انتهاء الترخيص (اختياري)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsActive(true);
+                          setExpiryDate('');
+                        }}
+                        className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        تفعيل مفتوح (بدون تاريخ)
+                      </button>
+                    </div>
                     <input
                       type="date"
                       value={expiryDate}
                       onChange={(e) => setExpiryDate(e.target.value)}
                       className="hotel-input w-full px-3.5 py-2.5 text-sm"
                     />
+                    <p className="text-[11px] text-[var(--theme-text-muted)] mt-1 mb-0">
+                      اترك التاريخ فارغاً لتشغيل النظام والواجهة العامة للزوار بشكل مفتوح ودائم.
+                    </p>
                   </div>
 
                   <button

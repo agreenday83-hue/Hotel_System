@@ -884,6 +884,45 @@ function checkLicenseEffective(
   return { expired: false, active: true };
 }
 
+async function syncHotelPublicLicenseIfOwner(
+  hotelId: string,
+  userUid: string | undefined,
+  pub: HotelPublicDoc,
+  lic: { expired: boolean; active: boolean; message?: string }
+): Promise<HotelPublicDoc> {
+  if (!userUid || userUid !== pub.ownerUid) return pub;
+
+  const expectedExpired = lic.expired;
+  const expectedActivated = !lic.expired;
+  const expectedMsg = lic.expired
+    ? lic.message || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.'
+    : '';
+
+  const needsSync =
+    pub.isExpired !== expectedExpired ||
+    pub.isActivated !== expectedActivated ||
+    (!expectedExpired && Boolean(pub.expiryMessage));
+
+  if (!needsSync) return pub;
+
+  try {
+    await updateDoc(hotelPublicRef(hotelId), {
+      isExpired: expectedExpired,
+      isActivated: expectedActivated,
+      expiryMessage: expectedMsg,
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      ...pub,
+      isExpired: expectedExpired,
+      isActivated: expectedActivated,
+      expiryMessage: expectedMsg,
+    };
+  } catch {
+    return pub;
+  }
+}
+
 function collectKnownGuests(rooms: RoomDoc[], archive: ArchiveDoc[]): KnownGuest[] {
   const seen = new Set<string>();
   const out: KnownGuest[] = [];
@@ -975,7 +1014,13 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
   ]);
 
   const lic = checkLicenseEffective(pub, priv);
-  const brand = await buildResolvedBrand(pub, hotelId);
+  const syncedPub = await syncHotelPublicLicenseIfOwner(
+    hotelId,
+    auth.currentUser?.emailVerified ? auth.currentUser.uid : undefined,
+    pub,
+    lic
+  );
+  const brand = await buildResolvedBrand(syncedPub, hotelId);
 
   if (lic.expired) {
     return {
@@ -1040,7 +1085,7 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     hotelId,
     isActivated: lic.active,
     ...brand,
-    carouselTexts: pub.carouselTexts || [],
+    carouselTexts: syncedPub.carouselTexts || [],
     employees: empDocs.map((e) => ({ name: e.name })),
     rooms: resolvedRooms,
     knownGuests: collectKnownGuests(roomDocs, archiveDocs),
@@ -1211,7 +1256,7 @@ export const firestoreApi = {
       };
     }
 
-    const pub = await readHotelPublicDoc(hotelId);
+    let pub = await readHotelPublicDoc(hotelId);
     if (!pub || !pub.isSetup) {
       return {
         needsAuth: !user,
@@ -1242,17 +1287,8 @@ export const firestoreApi = {
     }
 
     const lic = checkLicenseEffective(pub, priv);
-    if (lic.expired && !pub.isExpired && user && user.uid === pub.ownerUid) {
-      try {
-        await updateDoc(hotelPublicRef(hotelId), {
-          isExpired: true,
-          isActivated: false,
-          expiryMessage: lic.message || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.',
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        // ignore if non-admin or network restricted
-      }
+    if (priv && user && user.emailVerified) {
+      pub = await syncHotelPublicLicenseIfOwner(hotelId, user.uid, pub, lic);
     }
 
     const brand = await buildResolvedBrand(pub, hotelId);
@@ -1476,19 +1512,13 @@ export const firestoreApi = {
     }
 
     const lic = checkLicenseEffective(pub, priv);
+    await syncHotelPublicLicenseIfOwner(
+      hotelId,
+      authReady.emailVerified ? authReady.uid : undefined,
+      pub,
+      lic
+    );
     if (lic.expired) {
-      if (!pub.isExpired && authReady.uid === pub.ownerUid) {
-        try {
-          await updateDoc(hotelPublicRef(hotelId), {
-            isExpired: true,
-            isActivated: false,
-            expiryMessage: lic.message || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.',
-            updatedAt: serverTimestamp(),
-          });
-        } catch {
-          // ignore
-        }
-      }
       return { success: false, expired: true, message: lic.message };
     }
 
@@ -3249,7 +3279,17 @@ export const firestoreApi = {
       throw new Error('رمز المطور غير صحيح!');
     }
 
-    const lic = pub ? checkLicenseEffective(pub, priv) : { active: priv.licenseActive };
+    const lic = pub
+      ? checkLicenseEffective(pub, priv)
+      : { expired: !priv.licenseActive, active: priv.licenseActive };
+    if (pub) {
+      await syncHotelPublicLicenseIfOwner(
+        hotelId,
+        auth.currentUser?.emailVerified ? auth.currentUser.uid : undefined,
+        pub,
+        lic
+      );
+    }
     return {
       success: true,
       expiryDate: priv.licenseExpiryDate,

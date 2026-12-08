@@ -936,13 +936,23 @@ export default function App() {
                 <ShieldAlert className="w-11 h-11 text-rose-600 mx-auto" />
                 <h3 className="text-rose-600 font-extrabold text-xl">انتهت صلاحية الترخيص</h3>
                 <p className="text-sm text-[var(--theme-text-muted)]">{expiredMessage}</p>
-                <button
-                  type="button"
-                  onClick={() => setShowDevModal(true)}
-                  className="btn-grad-secondary px-6 py-2.5 text-sm mt-2"
-                >
-                  تفعيل الترخيص
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => loadBootstrap()}
+                    className="btn-grad-primary px-5 py-2.5 text-sm"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>تحديث الحالة</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDevModal(true)}
+                    className="btn-grad-secondary px-5 py-2.5 text-sm"
+                  >
+                    تفعيل الترخيص
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1507,7 +1517,23 @@ export default function App() {
         open={showDevModal}
         hotelName={appState?.hotelName || publicState?.hotelName}
         onClose={() => setShowDevModal(false)}
-        onLicenseUpdated={loadBootstrap}
+        onLicenseUpdated={() => {
+          if (currentUser && appState && view !== 'expired') {
+            api
+              .getState()
+              .then((next) => {
+                if (next.isExpired) {
+                  setExpiredMessage(next.message || 'انتهت صلاحية الترخيص.');
+                  setView('expired');
+                } else {
+                  handleStateUpdated(next);
+                }
+              })
+              .catch(() => loadBootstrap());
+          } else {
+            loadBootstrap();
+          }
+        }}
         onStateUpdated={handleStateUpdated}
         showAlert={showAlert}
       />
