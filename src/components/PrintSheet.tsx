@@ -24,7 +24,7 @@ export const UnifiedPrintHeader: React.FC<{
   const locationQrSrc = useMemo(() => {
     const mapUrl = String(brand.hotelMapUrl || '').trim();
     if (mapUrl && isSafeHttpUrl(mapUrl)) {
-      const qr = generateQrPngDataUrl(mapUrl, 160);
+      const qr = generateQrPngDataUrl(mapUrl, 240, { icon: 'location', subLabel: 'rTm' });
       if (qr) return qr;
     }
     return String(brand.hotelLocationQr || '').trim();
@@ -33,7 +33,7 @@ export const UnifiedPrintHeader: React.FC<{
   const barcodeSrc = useMemo(() => {
     const webUrl = String(brand.appWebUrl || '').trim();
     if (webUrl && isSafeHttpUrl(webUrl)) {
-      const qr = generateQrPngDataUrl(webUrl, 320, 'rTm');
+      const qr = generateQrPngDataUrl(webUrl, 320, { icon: 'link', subLabel: 'rTm' });
       if (qr) return qr;
     }
     return String(brand.hotelBarcode || '').trim();

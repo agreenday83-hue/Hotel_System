@@ -710,20 +710,118 @@ function traceRoundedRect(
   ctx.closePath();
 }
 
-export function generateQrPngDataUrl(text: string, pxSize = 240, centerLabel = ''): string {
+export type QrCenterIconKind = 'link' | 'location';
+
+export interface QrCenterBadgeOptions {
+  icon?: QrCenterIconKind;
+  subLabel?: string;
+}
+
+function drawQrCenterLinkIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const lw = Math.max(2, Math.round(size * 0.145));
+  const rw = size * 0.48;
+  const rh = size * 0.30;
+  const rr = rh / 2;
+  const offset = size * 0.21;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-Math.PI / 4);
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Left link loop
+  traceRoundedRect(ctx, -offset - rw / 2, -rh / 2, rw, rh, rr);
+  ctx.stroke();
+
+  // Subtle gap separator & right link loop
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-offset * 0.3, -rh * 0.65, offset * 0.6, rh * 1.3);
+
+  traceRoundedRect(ctx, offset - rw / 2, -rh / 2, rw, rh, rr);
+  ctx.stroke();
+
+  // Center bridge bar joining the two links
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.16, 0);
+  ctx.lineTo(size * 0.16, 0);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(2, lw * 0.9);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawQrCenterLocationIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const ph = size * 0.94;
+  const pr = size * 0.31;
+  const py = cy - ph * 0.14;
+  const tipY = cy + ph * 0.47;
+  const theta = Math.PI * 0.18;
+  const lx = cx - pr * Math.cos(theta);
+  const ry = py + pr * Math.sin(theta);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, py, pr, Math.PI - theta, theta, false);
+  ctx.quadraticCurveTo(cx + pr * 0.9, py + ph * 0.28, cx, tipY);
+  ctx.quadraticCurveTo(cx - pr * 0.9, py + ph * 0.28, lx, ry);
+  ctx.closePath();
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+
+  // Subtle dark outline for high contrast at small print sizes
+  ctx.lineWidth = Math.max(1.2, size * 0.055);
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.stroke();
+
+  // Inner white dot
+  ctx.beginPath();
+  ctx.arc(cx, py, Math.max(2, pr * 0.4), 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function generateQrPngDataUrl(
+  text: string,
+  pxSize = 240,
+  centerBadge: string | QrCenterBadgeOptions = ''
+): string {
   if (typeof document === 'undefined') return '';
   try {
     const clean = String(text || '').trim();
     if (!clean) return '';
-    const label = String(centerLabel || '').trim();
-    const ecLevel: 'M' | 'H' = label ? 'H' : 'M';
+
+    const icon: QrCenterIconKind | undefined =
+      typeof centerBadge === 'object' && centerBadge ? centerBadge.icon : undefined;
+    const label =
+      typeof centerBadge === 'string'
+        ? centerBadge.trim()
+        : String(centerBadge?.subLabel || '').trim();
+    const hasBadge = Boolean(icon || label);
+
+    const ecLevel: 'M' | 'H' = hasBadge ? 'H' : 'M';
     const mat = createQrMatrix(clean, ecLevel);
     if (!mat || !mat.length) return '';
     const n = mat.length;
     const margin = 4;
     const totalMod = n + margin * 2;
-    const targetPx = label ? Math.max(320, pxSize) : pxSize;
-    const scale = Math.max(label ? 3 : 2, Math.floor(targetPx / totalMod));
+    const targetPx = hasBadge ? Math.max(320, pxSize) : pxSize;
+    const scale = Math.max(hasBadge ? 3 : 2, Math.floor(targetPx / totalMod));
     const canvas = document.createElement('canvas');
     canvas.width = totalMod * scale;
     canvas.height = totalMod * scale;
@@ -740,14 +838,22 @@ export function generateQrPngDataUrl(text: string, pxSize = 240, centerLabel = '
       }
     }
 
-    if (label) {
+    if (hasBadge) {
       const innerPx = n * scale;
-      const boxW = Math.max(Math.round(innerPx * 0.25), Math.round(scale * 9));
-      const boxH = Math.max(Math.round(innerPx * 0.16), Math.round(scale * 5.5));
+      const boxW = icon
+        ? Math.max(Math.round(innerPx * 0.24), Math.round(scale * 9))
+        : Math.max(Math.round(innerPx * 0.25), Math.round(scale * 9));
+      const boxH = icon
+        ? label
+          ? Math.max(Math.round(innerPx * 0.25), Math.round(scale * 9.5))
+          : boxW
+        : Math.max(Math.round(innerPx * 0.16), Math.round(scale * 5.5));
       const bx = (canvas.width - boxW) / 2;
       const by = (canvas.height - boxH) / 2;
-      const radius = Math.max(4, Math.round(boxH * 0.28));
-      const halo = Math.max(2, Math.round(scale * 0.75));
+      const radius = icon
+        ? Math.max(5, Math.round(Math.min(boxW, boxH) * 0.24))
+        : Math.max(4, Math.round(boxH * 0.28));
+      const halo = Math.max(2, Math.round(scale * 0.7));
 
       ctx.fillStyle = '#ffffff';
       traceRoundedRect(ctx, bx - halo, by - halo, boxW + halo * 2, boxH + halo * 2, radius + halo);
@@ -755,17 +861,38 @@ export function generateQrPngDataUrl(text: string, pxSize = 240, centerLabel = '
 
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = Math.max(2, Math.round(scale * 0.45));
+      ctx.lineWidth = Math.max(2, Math.round(scale * 0.42));
       traceRoundedRect(ctx, bx, by, boxW, boxH, radius);
       ctx.fill();
       ctx.stroke();
 
-      const fontSize = Math.max(11, Math.round(boxH * 0.62));
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `900 ${fontSize}px 'Cairo', 'IBM Plex Mono', system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 1, boxW - 6);
+      const cx = canvas.width / 2;
+      if (icon) {
+        const iconCy = label ? by + boxH * 0.38 : canvas.height / 2;
+        const iconSize = label
+          ? Math.min(boxW * 0.56, boxH * 0.48)
+          : Math.min(boxW, boxH) * 0.62;
+        if (icon === 'link') {
+          drawQrCenterLinkIcon(ctx, cx, iconCy, iconSize);
+        } else if (icon === 'location') {
+          drawQrCenterLocationIcon(ctx, cx, iconCy, iconSize);
+        }
+        if (label) {
+          const subFont = Math.max(8, Math.round(boxH * 0.25));
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `900 ${subFont}px 'Cairo', 'IBM Plex Mono', system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, cx, by + boxH * 0.8, boxW - 6);
+        }
+      } else if (label) {
+        const fontSize = Math.max(11, Math.round(boxH * 0.62));
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `900 ${fontSize}px 'Cairo', 'IBM Plex Mono', system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, canvas.height / 2 + 1, boxW - 6);
+      }
     }
 
     return canvas.toDataURL('image/png');
