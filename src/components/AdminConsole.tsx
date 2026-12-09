@@ -21,7 +21,6 @@ import {
   Share2,
   ShieldCheck,
   Trash2,
-  TrendingUp,
   Users,
   Wallet,
   X,
@@ -43,13 +42,19 @@ import type {
   AppStateResponse,
   CheckoutReportResponse,
   ColorTheme,
-  ExpenseCategorySummary,
   HotelBrandInfo,
   HrEntryKind,
   RoomData,
   RoomType,
 } from '../types';
 import { AdminFirebaseDataModal } from './AdminFirebaseDataModal';
+import { ExpensesModal } from './ExpensesModal';
+import {
+  CHART_PALETTE,
+  ComparisonBarChart,
+  DonutBreakdownChart,
+  ProfitBridgeChart,
+} from './FinancialCharts';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
 import {
   DocumentLangSelector,
@@ -100,14 +105,14 @@ export const AdminConsole: React.FC<Props> = ({
   showAlert,
 }) => {
   const { t, tf, lang, trStatus, trType, trPayment, trError } = useI18n();
-  const [docLang, setDocLang] = useState<AppLanguage>(lang);
+  const [docLang, setDocLang] = useState<AppLanguage>(lang === 'en' ? 'en' : 'ar');
   const [busy, setBusy] = useState(false);
   const [showFirebaseData, setShowFirebaseData] = useState(false);
   const [showHotelLinkCard, setShowHotelLinkCard] = useState(false);
   const [showActivationCard, setShowActivationCard] = useState(false);
 
   useEffect(() => {
-    setDocLang(lang);
+    setDocLang(lang === 'en' ? 'en' : 'ar');
   }, [lang]);
 
   const docI18n = getI18nForLang(docLang);
@@ -127,26 +132,19 @@ export const AdminConsole: React.FC<Props> = ({
   const [currAdminPass, setCurrAdminPass] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
 
-  // Staff HR & Payroll Sheet
+  // Dedicated Financial Hub Modals
+  const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [showHrModal, setShowHrModal] = useState(false);
   const [hrInitialEmpName, setHrInitialEmpName] = useState<string | undefined>(undefined);
-
-  // Expenses Manager & Live Financial Comparison
-  const [expCatChoice, setExpCatChoice] = useState<string>('__NEW__');
-  const [expNewCatName, setExpNewCatName] = useState('');
-  const [expAmount, setExpAmount] = useState('');
-  const [expDate, setExpDate] = useState(todayIso());
-  const [expNote, setExpNote] = useState('');
   const [expPeriodFilter, setExpPeriodFilter] = useState<'month' | 'all'>('month');
   const [liveMonthReport, setLiveMonthReport] = useState<CheckoutReportResponse | null>(null);
   const [liveAllReport, setLiveAllReport] = useState<CheckoutReportResponse | null>(null);
-  const hasAutoSelectedCategoryRef = useRef(false);
 
-  // Revenue, Employees, Expenses/HR & Smart Net Profit Reports Modal
-  const [showReportsModal, setShowReportsModal] = useState(false);
-  const [reportTab, setReportTab] = useState<'revenue' | 'employees' | 'expenses_hr' | 'net_profit'>(
-    'revenue'
+  // Dedicated Revenues (+ Employee Profits toggle) & Smart Net Profit Modals
+  const [activeReportModal, setActiveReportModal] = useState<null | 'revenues' | 'net_profit'>(
+    null
   );
+  const [revSubTab, setRevSubTab] = useState<'revenue' | 'employees'>('revenue');
   const [repFrom, setRepFrom] = useState(firstDayOfMonthIso());
   const [repTo, setRepTo] = useState(todayIso());
   const [reportData, setReportData] = useState<CheckoutReportResponse | null>(null);
@@ -240,34 +238,6 @@ export const AdminConsole: React.FC<Props> = ({
     setTaxPercentInput(String(Number(appState.taxPercent || 0)));
   }, [appState.taxPercent]);
 
-  const expenseCategories = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const ex of appState.expenses || []) {
-      const cat = String(ex.category || '').trim();
-      if (cat && !seen.has(cat)) {
-        seen.add(cat);
-        list.push(cat);
-      }
-    }
-    return list;
-  }, [appState.expenses]);
-
-  useEffect(() => {
-    if (!hasAutoSelectedCategoryRef.current && expenseCategories.length > 0) {
-      hasAutoSelectedCategoryRef.current = true;
-      setExpCatChoice(expenseCategories[0]);
-    } else if (
-      expCatChoice !== '__NEW__' &&
-      expenseCategories.length > 0 &&
-      !expenseCategories.includes(expCatChoice)
-    ) {
-      setExpCatChoice(expenseCategories[0]);
-    } else if (expenseCategories.length === 0) {
-      setExpCatChoice('__NEW__');
-    }
-  }, [expenseCategories, expCatChoice]);
-
   useEffect(() => {
     let active = true;
     void api
@@ -302,19 +272,6 @@ export const AdminConsole: React.FC<Props> = ({
     const toD = todayIso();
     return all.filter((e) => e.expenseDate >= fromD && e.expenseDate <= toD);
   }, [appState.expenses, expPeriodFilter]);
-
-  const filteredExpenseCategoriesSummary = useMemo((): ExpenseCategorySummary[] => {
-    const map = new Map<string, ExpenseCategorySummary>();
-    for (const ex of filteredExpenses) {
-      const cat = String(ex.category || '').trim();
-      if (!cat) continue;
-      const cur = map.get(cat) || { category: cat, totalAmount: 0, count: 0 };
-      cur.totalAmount += Number(ex.amount || 0);
-      cur.count += 1;
-      map.set(cat, cur);
-    }
-    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
-  }, [filteredExpenses]);
 
   const liveComparison = useMemo(() => {
     const grossRevenue =
@@ -398,6 +355,10 @@ export const AdminConsole: React.FC<Props> = ({
       const next = await api.updateEmployeeSalary(empIdOrName, salary);
       SoundFX.playOperation();
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(t.saved, tf('hrSalarySavedMsg', { name: employeeName }), 'success');
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -421,6 +382,10 @@ export const AdminConsole: React.FC<Props> = ({
       const next = await api.addHrEntry(payload);
       SoundFX.playOperation();
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(
         t.saved,
         payload.kind === 'advance' ? t.hrAdvanceSavedMsg : t.hrLeaveSavedMsg,
@@ -441,6 +406,10 @@ export const AdminConsole: React.FC<Props> = ({
       const next = await api.deleteHrEntry(entryId);
       SoundFX.playOperation();
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(t.deleted, t.hrEntryDeletedMsg, 'success');
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -450,35 +419,31 @@ export const AdminConsole: React.FC<Props> = ({
   };
 
   /* ==================== Expenses & Tax Handlers ==================== */
-  const handleAddExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const chosenCat =
-      expCatChoice === '__NEW__' ? expNewCatName.trim() : expCatChoice.trim();
-    if (!chosenCat) {
-      return showAlert(t.notice, t.expCategoryInputLabel, 'warn');
-    }
-    const amt = Math.max(0, Number(expAmount || 0));
-    if (!Number.isFinite(amt) || amt <= 0) {
-      return showAlert(t.notice, t.expAmountLabel, 'warn');
-    }
+  const handleAddExpense = async (payload: {
+    category: string;
+    amount: number;
+    expenseDate: string;
+    note: string;
+  }): Promise<boolean> => {
     setBusy(true);
     try {
       const next = await api.addExpense({
-        category: chosenCat,
-        amount: amt,
-        expenseDate: expDate || todayIso(),
-        note: expNote.trim(),
+        category: payload.category.trim(),
+        amount: Math.round(Number(payload.amount || 0)),
+        expenseDate: payload.expenseDate || todayIso(),
+        note: payload.note.trim(),
       });
       SoundFX.playOperation();
-      hasAutoSelectedCategoryRef.current = true;
-      setExpCatChoice(chosenCat);
-      setExpNewCatName('');
-      setExpAmount('');
-      setExpNote('');
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(t.added, t.expAddedMsg, 'success');
+      return true;
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -490,6 +455,10 @@ export const AdminConsole: React.FC<Props> = ({
       const next = await api.deleteExpense(expenseId);
       SoundFX.playOperation();
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(t.deleted, t.expDeletedMsg, 'success');
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -509,7 +478,7 @@ export const AdminConsole: React.FC<Props> = ({
       SoundFX.playOperation();
       onStateUpdated(next);
       setTaxPercentInput(String(cleanTax));
-      if (showReportsModal && repFrom && repTo) {
+      if (activeReportModal && repFrom && repTo) {
         const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
         setReportData(refreshed);
       }
@@ -690,11 +659,16 @@ export const AdminConsole: React.FC<Props> = ({
     }
   };
 
-  const handleOpenReportsModal = (
-    tab: 'revenue' | 'employees' | 'expenses_hr' | 'net_profit'
-  ) => {
-    setReportTab(tab);
-    setShowReportsModal(true);
+  const handleOpenRevenuesModal = (subTab: 'revenue' | 'employees' = 'revenue') => {
+    setRevSubTab(subTab);
+    setActiveReportModal('revenues');
+    if (repFrom && repTo) {
+      void handleRunReport(repFrom, repTo);
+    }
+  };
+
+  const handleOpenNetProfitModal = () => {
+    setActiveReportModal('net_profit');
     if (repFrom && repTo) {
       void handleRunReport(repFrom, repTo);
     }
@@ -1123,17 +1097,6 @@ export const AdminConsole: React.FC<Props> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setHrInitialEmpName(undefined);
-                setShowHrModal(true);
-              }}
-              className="btn-grad-secondary w-full py-2 mb-3 text-xs"
-            >
-              <Wallet className="w-4 h-4" />
-              <span>{t.adminHrSheetBtn}</span>
-            </button>
           </div>
 
           <div className="border-t border-[var(--theme-border-soft)] pt-3 mt-auto space-y-2.5">
@@ -1168,33 +1131,6 @@ export const AdminConsole: React.FC<Props> = ({
             >
               {t.adminUpdateAdminPassBtn}
             </button>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => handleOpenReportsModal('revenue')}
-                className="btn-grad-primary w-full py-2.5 text-xs"
-              >
-                <BarChart3 className="w-4 h-4 shrink-0" />
-                <span>{t.adminRevenueReportBtn}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenReportsModal('employees')}
-                className="btn-grad-info w-full py-2.5 text-xs"
-              >
-                <Users className="w-4 h-4 shrink-0" />
-                <span>{t.adminEmpProfitsBtn}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenReportsModal('net_profit')}
-                className="btn-grad-success w-full py-2.5 text-xs"
-              >
-                <Calculator className="w-4 h-4 shrink-0" />
-                <span>{t.adminNetProfitBtn}</span>
-              </button>
-            </div>
           </div>
         </section>
 
@@ -1344,143 +1280,43 @@ export const AdminConsole: React.FC<Props> = ({
         </section>
       </div>
 
-      {/* Row 1.5: Expenses Management & Live Financial Comparison */}
+      {/* Row 1.5: Financial & Smart Accounting Hub (Clean 4-Button Architecture) */}
       <section className="card-custom p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--theme-border-soft)]">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-[var(--theme-accent-primary)] shrink-0" />
+            <Calculator className="w-5 h-5 text-[var(--theme-accent-primary)] shrink-0" />
             <h5 className="font-extrabold text-[var(--theme-accent-primary)] text-base mb-0">
-              {t.expSectionTitle}
+              {t.hubTitle}
             </h5>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="inline-flex rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-0.5 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setExpPeriodFilter('month')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                  expPeriodFilter === 'month'
-                    ? 'btn-grad-primary text-white shadow-xs'
-                    : 'text-[var(--theme-text-muted)]'
-                }`}
-              >
-                {t.expPeriodThisMonth}
-              </button>
-              <button
-                type="button"
-                onClick={() => setExpPeriodFilter('all')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                  expPeriodFilter === 'all'
-                    ? 'btn-grad-primary text-white shadow-xs'
-                    : 'text-[var(--theme-text-muted)]'
-                }`}
-              >
-                {t.expPeriodAll}
-              </button>
-            </div>
-
+          <div className="inline-flex rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-0.5 text-xs font-bold">
             <button
               type="button"
-              onClick={() => handleOpenReportsModal('net_profit')}
-              className="btn-grad-success px-3.5 py-2 text-xs"
+              onClick={() => setExpPeriodFilter('month')}
+              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
+                expPeriodFilter === 'month'
+                  ? 'btn-grad-primary text-white shadow-xs'
+                  : 'text-[var(--theme-text-muted)]'
+              }`}
             >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>{t.adminTabNetProfit}</span>
+              {t.expPeriodThisMonth}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpPeriodFilter('all')}
+              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
+                expPeriodFilter === 'all'
+                  ? 'btn-grad-primary text-white shadow-xs'
+                  : 'text-[var(--theme-text-muted)]'
+              }`}
+            >
+              {t.expPeriodAll}
             </button>
           </div>
         </div>
 
-        {/* Add Expense Form with Dynamic Category Listbox */}
-        <form
-          onSubmit={handleAddExpense}
-          className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-3.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]"
-        >
-          <div className={expCatChoice === '__NEW__' ? 'sm:col-span-3' : 'sm:col-span-4'}>
-            <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
-              {t.expSelectCategoryLabel}
-            </label>
-            <select
-              value={expCatChoice}
-              onChange={(e) => setExpCatChoice(e.target.value)}
-              className="hotel-select w-full px-2.5 py-2 text-xs sm:text-sm font-bold"
-            >
-              {expenseCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-              <option value="__NEW__">{t.expNewCategoryOption}</option>
-            </select>
-          </div>
-
-          {expCatChoice === '__NEW__' && (
-            <div className="sm:col-span-3">
-              <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
-                {t.expCategoryInputLabel}
-              </label>
-              <input
-                type="text"
-                value={expNewCatName}
-                onChange={(e) => setExpNewCatName(e.target.value)}
-                placeholder={t.expCategoryPh}
-                className="hotel-input w-full px-2.5 py-2 text-xs sm:text-sm"
-              />
-            </div>
-          )}
-
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
-              {t.expAmountLabel}
-            </label>
-            <input
-              type="number"
-              min={1}
-              step={500}
-              value={expAmount}
-              onChange={(e) => setExpAmount(e.target.value)}
-              placeholder="0"
-              className="hotel-input w-full px-2.5 py-2 text-xs sm:text-sm font-bold tabular-nums"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
-              {t.expDateLabel}
-            </label>
-            <input
-              type="date"
-              value={expDate}
-              onChange={(e) => setExpDate(e.target.value)}
-              className="hotel-input w-full px-2.5 py-2 text-xs font-semibold tabular-nums"
-            />
-          </div>
-
-          <div className={expCatChoice === '__NEW__' ? 'sm:col-span-2' : 'sm:col-span-2'}>
-            <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
-              {t.expNoteLabel}
-            </label>
-            <input
-              type="text"
-              value={expNote}
-              onChange={(e) => setExpNote(e.target.value)}
-              placeholder={t.expNotePh}
-              className="hotel-input w-full px-2.5 py-2 text-xs sm:text-sm"
-            />
-          </div>
-
-          <div className={expCatChoice === '__NEW__' ? 'sm:col-span-12 flex justify-end' : 'sm:col-span-2'}>
-            <button
-              type="submit"
-              disabled={busy}
-              className="btn-grad-primary w-full sm:w-auto px-5 py-2 min-h-[38px] text-xs font-extrabold whitespace-nowrap"
-            >
-              + {t.expAddBtn}
-            </button>
-          </div>
-        </form>
-
-        {/* Live Financial Comparison Strip (Revenues vs Expenses, Salaries, Advances, Tax & Net Profit) */}
+        {/* Live Financial Comparison Strip */}
         <div className="rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] overflow-hidden">
           <div className="grid grid-cols-2 md:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-x-reverse divide-[var(--theme-border-soft)] text-center">
             <div className="p-3">
@@ -1539,7 +1375,6 @@ export const AdminConsole: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Visual Proportion Bar */}
           <div className="px-4 py-2.5 border-t border-[var(--theme-border-soft)] bg-[var(--app-surface)] space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-[var(--theme-text-muted)]">
               <span>{t.acctComparisonTitle}</span>
@@ -1600,108 +1435,82 @@ export const AdminConsole: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Category Breakdown & Scrollable Expenses Log */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-3.5 space-y-2.5">
-            <h6 className="font-extrabold text-xs text-[var(--theme-text-main)] mb-0">
-              {t.expCategoriesSummaryTitle}
-            </h6>
-            {filteredExpenseCategoriesSummary.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[var(--theme-text-muted)]">
-                {t.expNoExpenses}
+        {/* 4 Dedicated Action Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setShowExpensesModal(true)}
+            className="group flex items-start gap-3 p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] hover:border-rose-500/60 hover:bg-rose-500/[0.04] text-start transition cursor-pointer shadow-xs"
+          >
+            <div className="w-10 h-10 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[var(--theme-text-main)] leading-snug">
+                {t.hubBtnExpenses}
               </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredExpenseCategoriesSummary.map((cat) => {
-                  const pct =
-                    liveComparison.totalExpenses > 0
-                      ? Math.round((cat.totalAmount / liveComparison.totalExpenses) * 100)
-                      : 0;
-                  return (
-                    <div key={cat.category} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setExpCatChoice(cat.category)}
-                          className="font-bold text-start hover:text-[var(--theme-accent-primary)] cursor-pointer truncate"
-                        >
-                          {cat.category} ({cat.count})
-                        </button>
-                        <span className="font-extrabold tabular-nums shrink-0">
-                          {cat.totalAmount.toLocaleString()} {t.currencyIqd} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                        <div
-                          style={{ width: `${pct}%` }}
-                          className="h-full bg-[var(--theme-accent-primary)] rounded-full"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
+                {t.hubBtnExpensesSub}
               </div>
-            )}
-          </div>
+            </div>
+          </button>
 
-          <div className="lg:col-span-8 space-y-2">
-            <div className="flex items-center justify-between">
-              <h6 className="font-extrabold text-xs text-[var(--theme-text-main)] mb-0">
-                {tf('expListTitle', { count: filteredExpenses.length })}
-              </h6>
+          <button
+            type="button"
+            onClick={() => handleOpenRevenuesModal('revenue')}
+            className="group flex items-start gap-3 p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] hover:border-blue-500/60 hover:bg-blue-500/[0.04] text-start transition cursor-pointer shadow-xs"
+          >
+            <div className="w-10 h-10 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <BarChart3 className="w-5 h-5" />
             </div>
-            <div className="overflow-x-auto max-h-[250px] overflow-y-auto rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)]">
-              <table className="w-full text-center text-xs">
-                <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] sticky top-0 font-extrabold">
-                  <tr>
-                    <th className="py-2 px-2.5 text-start">{t.expSelectCategoryLabel}</th>
-                    <th className="py-2 px-2.5">{t.printColAmount}</th>
-                    <th className="py-2 px-2.5">{t.expDateLabel}</th>
-                    <th className="py-2 px-2.5 text-start">{t.expNoteLabel}</th>
-                    <th className="py-2 px-2.5">{t.adminColAction}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--theme-border-soft)]">
-                  {filteredExpenses.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-[var(--theme-text-muted)]">
-                        {t.expNoExpenses}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredExpenses.map((ex) => (
-                      <tr
-                        key={ex.id}
-                        className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
-                      >
-                        <td className="py-2 px-2.5 text-start font-bold">{ex.category}</td>
-                        <td className="py-2 px-2.5 tabular-nums font-extrabold text-rose-600 dark:text-rose-400">
-                          {Number(ex.amount || 0).toLocaleString()} {t.currencyIqd}
-                        </td>
-                        <td className="py-2 px-2.5 tabular-nums text-[var(--theme-text-muted)]">
-                          {ex.expenseDate}
-                        </td>
-                        <td className="py-2 px-2.5 text-start max-w-[220px] truncate">
-                          {ex.note || '—'}
-                        </td>
-                        <td className="py-2 px-2.5">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleDeleteExpense(ex.id)}
-                            className="btn-grad-danger p-1.5 rounded-md"
-                            aria-label={t.delete}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[var(--theme-text-main)] leading-snug">
+                {t.hubBtnRevenues}
+              </div>
+              <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
+                {t.hubBtnRevenuesSub}
+              </div>
             </div>
-          </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHrInitialEmpName(undefined);
+              setShowHrModal(true);
+            }}
+            className="group flex items-start gap-3 p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] hover:border-amber-500/60 hover:bg-amber-500/[0.04] text-start transition cursor-pointer shadow-xs"
+          >
+            <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[var(--theme-text-main)] leading-snug">
+                {t.hubBtnHr}
+              </div>
+              <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
+                {t.hubBtnHrSub}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenNetProfitModal}
+            className="group flex items-start gap-3 p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] hover:border-emerald-500/60 hover:bg-emerald-500/[0.04] text-start transition cursor-pointer shadow-xs"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[var(--theme-text-main)] leading-snug">
+                {t.hubBtnNetProfit}
+              </div>
+              <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
+                {t.hubBtnNetProfitSub}
+              </div>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -2509,8 +2318,21 @@ export const AdminConsole: React.FC<Props> = ({
         showAlert={showAlert}
       />
 
+      <ExpensesModal
+        open={showExpensesModal}
+        brand={brand}
+        expenses={appState.expenses || []}
+        busy={busy}
+        onClose={() => setShowExpensesModal(false)}
+        onAddExpense={handleAddExpense}
+        onDeleteExpense={handleDeleteExpense}
+        onPrint={onPrint}
+        showAlert={showAlert}
+      />
+
       <StaffHrModal
         open={showHrModal}
+        brand={brand}
         employees={appState.employees}
         hrEntries={appState.hrEntries || []}
         initialEmployeeName={hrInitialEmpName}
@@ -2522,26 +2344,39 @@ export const AdminConsole: React.FC<Props> = ({
         onSaveSalary={handleSaveEmployeeSalary}
         onAddHrEntry={handleAddHrEntry}
         onDeleteHrEntry={handleDeleteHrEntry}
+        onPrint={onPrint}
         showAlert={showAlert}
       />
 
-      {/* Revenue, Employees, Expenses/HR & Smart Net Profit Reports Modal */}
-      {showReportsModal && (
+      {/* Dedicated Revenues (+ Integrated Employee Profits Toggle) & Smart Net Profit Modals */}
+      {activeReportModal !== null && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-5"
-          onClick={() => setShowReportsModal(false)}
+          onClick={() => setActiveReportModal(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-[20px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
           >
             {/* Modal Header */}
-            <div className="btn-grad-primary rounded-none flex items-center justify-between gap-2 px-5 py-3.5 text-white">
+            <div
+              className={`${
+                activeReportModal === 'net_profit' ? 'btn-grad-success' : 'btn-grad-primary'
+              } rounded-none flex items-center justify-between gap-2 px-5 py-3.5 text-white`}
+            >
               <div className="flex items-center gap-2.5">
-                <BarChart3 className="w-5 h-5 shrink-0" />
+                {activeReportModal === 'net_profit' ? (
+                  <Calculator className="w-5 h-5 shrink-0" />
+                ) : (
+                  <BarChart3 className="w-5 h-5 shrink-0" />
+                )}
                 <div>
                   <h4 className="font-extrabold text-sm sm:text-base mb-0">
-                    {t.adminReportsModalTitle}
+                    {activeReportModal === 'net_profit'
+                      ? t.hubBtnNetProfit
+                      : revSubTab === 'employees'
+                        ? t.adminTabEmpProfits
+                        : t.hubBtnRevenues}
                   </h4>
                   <p className="text-[11px] text-white/85 mb-0 tabular-nums">
                     {tf('printPeriodLine', { from: repFrom, to: repTo })}
@@ -2550,7 +2385,7 @@ export const AdminConsole: React.FC<Props> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setShowReportsModal(false)}
+                onClick={() => setActiveReportModal(null)}
                 className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
                 aria-label={t.close}
               >
@@ -2558,61 +2393,43 @@ export const AdminConsole: React.FC<Props> = ({
               </button>
             </div>
 
-            {/* Filter & Tab Toolbar */}
+            {/* Filter & View Toolbar */}
             <div className="px-4 sm:px-5 py-3 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 flex-1 min-w-[260px]">
-                  <button
-                    type="button"
-                    onClick={() => setReportTab('revenue')}
-                    className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      reportTab === 'revenue'
-                        ? 'btn-grad-primary text-white shadow-xs'
-                        : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/50'
-                    }`}
-                  >
-                    <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.adminTabRevenue}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReportTab('employees')}
-                    className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      reportTab === 'employees'
-                        ? 'btn-grad-primary text-white shadow-xs'
-                        : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/50'
-                    }`}
-                  >
-                    <Users className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.adminTabEmpProfits}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReportTab('expenses_hr')}
-                    className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      reportTab === 'expenses_hr'
-                        ? 'btn-grad-primary text-white shadow-xs'
-                        : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/50'
-                    }`}
-                  >
-                    <Receipt className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.adminTabExpensesHr}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReportTab('net_profit')}
-                    className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      reportTab === 'net_profit'
-                        ? 'btn-grad-primary text-white shadow-xs'
-                        : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/50'
-                    }`}
-                  >
-                    <Calculator className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.adminTabNetProfit}</span>
-                  </button>
-                </div>
+                {activeReportModal === 'revenues' ? (
+                  <div className="inline-flex rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)] p-1 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setRevSubTab('revenue')}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                        revSubTab === 'revenue'
+                          ? 'btn-grad-primary text-white shadow-xs'
+                          : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text-main)]'
+                      }`}
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.adminTabRevenue}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRevSubTab('employees')}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                        revSubTab === 'employees'
+                          ? 'btn-grad-info text-white shadow-xs'
+                          : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text-main)]'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.adminTabEmpProfits}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-xs font-extrabold text-[var(--theme-text-muted)]">
+                    {t.acctSmartAnalysisTitle}
+                  </div>
+                )}
 
-                {reportData && <DocumentLangSelector value={docLang} onChange={setDocLang} compact />}
+                <DocumentLangSelector value={docLang} onChange={setDocLang} compact bilingualOnly />
               </div>
 
               <div className="flex flex-wrap items-end gap-2">
@@ -2657,7 +2474,7 @@ export const AdminConsole: React.FC<Props> = ({
                   <span>{t.back}</span>
                 </button>
 
-                {reportData && reportTab === 'revenue' && (
+                {reportData && activeReportModal === 'revenues' && revSubTab === 'revenue' && (
                   <>
                     <button
                       type="button"
@@ -2730,7 +2547,7 @@ export const AdminConsole: React.FC<Props> = ({
                   </>
                 )}
 
-                {reportData && reportTab === 'employees' && (
+                {reportData && activeReportModal === 'revenues' && revSubTab === 'employees' && (
                   <>
                     <button
                       type="button"
@@ -2836,7 +2653,7 @@ export const AdminConsole: React.FC<Props> = ({
                   </>
                 )}
 
-                {reportData && reportTab === 'net_profit' && (
+                {reportData && activeReportModal === 'net_profit' && (
                   <>
                     <button
                       type="button"
@@ -2978,7 +2795,7 @@ export const AdminConsole: React.FC<Props> = ({
                 <div className="py-12 text-center text-sm text-[var(--theme-text-muted)]">
                   {t.adminWarnDateRange}
                 </div>
-              ) : reportTab === 'revenue' ? (
+              ) : activeReportModal === 'revenues' && revSubTab === 'revenue' ? (
                 <>
                   {reportData.paymentSummary && (
                     <div className="p-2.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs">
@@ -3006,6 +2823,37 @@ export const AdminConsole: React.FC<Props> = ({
                         })}
                       </div>
                     )}
+
+                  {/* Vector Charts: Payment Method Mix + Top Rooms Revenue */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <DonutBreakdownChart
+                      title={t.chartPaymentMixTitle}
+                      currencySuffix={t.currencyIqd}
+                      centerLabel={t.printGrandTotalLabel}
+                      centerValue={reportData.grandTotalAmount.toLocaleString()}
+                      emptyLabel={t.expNoExpenses}
+                      slices={PAYMENT_KEYS.map((k, idx) => ({
+                        label: trPayment(k),
+                        value: Number(reportData.paymentSummary?.[k] || 0),
+                        color: CHART_PALETTE[idx % CHART_PALETTE.length],
+                      }))}
+                    />
+                    <ComparisonBarChart
+                      title={t.chartRevenueByRoomTitle}
+                      currencySuffix={t.currencyIqd}
+                      primaryLegend={t.adminColCollected}
+                      emptyLabel={t.expNoExpenses}
+                      items={reportData.rooms
+                        .filter((r) => r.totalAmount > 0)
+                        .sort((a, b) => b.totalAmount - a.totalAmount)
+                        .slice(0, 8)
+                        .map((r) => ({
+                          label: `${t.publicRoomUnit} ${r.room} (${r.count})`,
+                          value: Number(r.totalAmount || 0),
+                          color: '#10b981',
+                        }))}
+                    />
+                  </div>
 
                   <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
                     <table className="w-full text-center text-xs sm:text-sm">
@@ -3043,7 +2891,7 @@ export const AdminConsole: React.FC<Props> = ({
                     </table>
                   </div>
                 </>
-              ) : reportTab === 'employees' ? (
+              ) : activeReportModal === 'revenues' && revSubTab === 'employees' ? (
                 <>
                   {/* Employee Profits + HR KPI Strip */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
@@ -3072,6 +2920,22 @@ export const AdminConsole: React.FC<Props> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Employee Earnings Performance Chart */}
+                  <ComparisonBarChart
+                    title={t.chartEmpPerformanceTitle}
+                    currencySuffix={t.currencyIqd}
+                    primaryLegend={t.printColEmpEarned}
+                    secondaryLegend={trPayment('نقدي')}
+                    emptyLabel={t.adminNoEmpProfits}
+                    items={(reportData.employees || []).map((emp) => ({
+                      label: `${emp.name} (${emp.count})`,
+                      value: Number(emp.totalAmount || 0),
+                      color: '#2563eb',
+                      secondaryValue: Number(emp.byPayment?.['نقدي'] || 0),
+                      secondaryColor: '#10b981',
+                    }))}
+                  />
 
                   {/* Employee Earnings + Salary/Advances/Leaves Table */}
                   <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
@@ -3185,168 +3049,6 @@ export const AdminConsole: React.FC<Props> = ({
                     </table>
                   </div>
                 </>
-              ) : reportTab === 'expenses_hr' ? (
-                <>
-                  {/* Period Expenses, Salaries & HR Overview */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-                    <div className="p-3 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                      <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                        {t.acctTotalExpenses}
-                      </div>
-                      <div className="text-lg font-extrabold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">
-                        {Number(reportData.totalExpenses || 0).toLocaleString()} {t.currencyIqd}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                      <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                        {t.acctTotalSalaries}
-                      </div>
-                      <div className="text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums mt-0.5">
-                        {Number(reportData.totalSalaries || 0).toLocaleString()} {t.currencyIqd}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                      <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                        {t.acctTotalAdvances}
-                      </div>
-                      <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
-                        {Number(reportData.totalAdvances || 0).toLocaleString()} {t.currencyIqd}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Category Breakdown + Expense Log */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-3.5 space-y-2.5">
-                      <h6 className="font-extrabold text-xs mb-0">
-                        {t.expCategoriesSummaryTitle}
-                      </h6>
-                      {(reportData.expensesByCategory || []).length === 0 ? (
-                        <div className="py-6 text-center text-xs text-[var(--theme-text-muted)]">
-                          {t.expNoExpenses}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {(reportData.expensesByCategory || []).map((cat) => {
-                            const tot = Number(reportData.totalExpenses || 0);
-                            const pct = tot > 0 ? Math.round((cat.totalAmount / tot) * 100) : 0;
-                            return (
-                              <div key={cat.category} className="space-y-1">
-                                <div className="flex justify-between text-xs">
-                                  <span className="font-bold">
-                                    {cat.category} ({cat.count})
-                                  </span>
-                                  <span className="font-extrabold tabular-nums">
-                                    {cat.totalAmount.toLocaleString()} {t.currencyIqd}
-                                  </span>
-                                </div>
-                                <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                  <div
-                                    style={{ width: `${pct}%` }}
-                                    className="h-full bg-rose-500 rounded-full"
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="lg:col-span-8 overflow-x-auto rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)]">
-                      <table className="w-full text-center text-xs">
-                        <thead className="bg-[#0f172a] text-white">
-                          <tr>
-                            <th className="py-2.5 px-3 text-start">{t.expSelectCategoryLabel}</th>
-                            <th className="py-2.5 px-3">{t.printColAmount}</th>
-                            <th className="py-2.5 px-3">{t.expDateLabel}</th>
-                            <th className="py-2.5 px-3 text-start">{t.expNoteLabel}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--theme-border-soft)]">
-                          {(reportData.expenses || []).length === 0 ? (
-                            <tr>
-                              <td colSpan={4} className="py-6 text-[var(--theme-text-muted)]">
-                                {t.expNoExpenses}
-                              </td>
-                            </tr>
-                          ) : (
-                            (reportData.expenses || []).map((ex) => (
-                              <tr key={ex.id}>
-                                <td className="py-2 px-3 text-start font-bold">{ex.category}</td>
-                                <td className="py-2 px-3 tabular-nums font-bold text-rose-600 dark:text-rose-400">
-                                  {Number(ex.amount || 0).toLocaleString()} {t.currencyIqd}
-                                </td>
-                                <td className="py-2 px-3 tabular-nums text-[var(--theme-text-muted)]">
-                                  {ex.expenseDate}
-                                </td>
-                                <td className="py-2 px-3 text-start">{ex.note || '—'}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Period HR Advances & Leaves */}
-                  <div className="space-y-2">
-                    <h6 className="font-extrabold text-xs mb-0">
-                      {tf('hrHistoryTitle', {
-                        count:
-                          (reportData.hrAdvances || []).length +
-                          (reportData.hrLeaves || []).length,
-                      })}
-                    </h6>
-                    <div className="overflow-x-auto rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)]">
-                      <table className="w-full text-center text-xs">
-                        <thead className="bg-[var(--theme-surface-light)] border-b border-[var(--theme-border-soft)] font-extrabold">
-                          <tr>
-                            <th className="py-2 px-3 text-start">{t.hrSelectEmpLabel}</th>
-                            <th className="py-2 px-3">{t.adminColType}</th>
-                            <th className="py-2 px-3">{t.printColAmount}</th>
-                            <th className="py-2 px-3">{t.hrEntryDateLabel}</th>
-                            <th className="py-2 px-3 text-start">{t.hrNoteLabel}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--theme-border-soft)]">
-                          {[...(reportData.hrAdvances || []), ...(reportData.hrLeaves || [])].length ===
-                          0 ? (
-                            <tr>
-                              <td colSpan={5} className="py-6 text-[var(--theme-text-muted)]">
-                                {t.hrNoEntries}
-                              </td>
-                            </tr>
-                          ) : (
-                            [...(reportData.hrAdvances || []), ...(reportData.hrLeaves || [])].map(
-                              (entry) => (
-                                <tr key={entry.id}>
-                                  <td className="py-2 px-3 text-start font-bold">
-                                    {entry.employeeName}
-                                  </td>
-                                  <td className="py-2 px-3 font-bold">
-                                    {entry.kind === 'advance' ? t.hrKindAdvance : t.hrKindLeave}
-                                  </td>
-                                  <td className="py-2 px-3 tabular-nums font-bold">
-                                    {entry.kind === 'advance'
-                                      ? `${Number(entry.amount || 0).toLocaleString()} ${t.currencyIqd}`
-                                      : `${entry.leaveDays} ${t.hrColLeaves}`}
-                                  </td>
-                                  <td className="py-2 px-3 tabular-nums text-[var(--theme-text-muted)]">
-                                    {entry.kind === 'leave' && entry.fromDate
-                                      ? `${entry.fromDate} → ${entry.toDate || entry.fromDate}`
-                                      : entry.entryDate}
-                                  </td>
-                                  <td className="py-2 px-3 text-start">{entry.note || '—'}</td>
-                                </tr>
-                              )
-                            )
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </>
               ) : (
                 (() => {
                   const grossRev = Number(reportData.grandTotalAmount || 0);
@@ -3376,7 +3078,6 @@ export const AdminConsole: React.FC<Props> = ({
                       : netP === 0
                         ? 'text-amber-600 dark:text-amber-400'
                         : 'text-rose-600 dark:text-rose-400';
-                  const maxScale = Math.max(grossRev, totDed + tAmt, 1);
 
                   return (
                     <div className="space-y-4">
@@ -3478,6 +3179,35 @@ export const AdminConsole: React.FC<Props> = ({
                         </div>
                       </div>
 
+                      {/* Vector Charts: Profit Bridge + Cost Breakdown Donut */}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <ProfitBridgeChart
+                          title={t.chartNetProfitBridgeTitle}
+                          currencySuffix={t.currencyIqd}
+                          bars={[
+                            { label: t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
+                            { label: t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                            { label: t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                            { label: t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                            { label: tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                            { label: t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
+                          ]}
+                        />
+                        <DonutBreakdownChart
+                          title={t.chartCostBreakdownTitle}
+                          currencySuffix={t.currencyIqd}
+                          centerLabel={t.acctTotalDeductions}
+                          centerValue={(totDed + tAmt).toLocaleString()}
+                          emptyLabel={t.expNoExpenses}
+                          slices={[
+                            { label: t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                            { label: t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                            { label: t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                            { label: tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                          ]}
+                        />
+                      </div>
+
                       {/* Income Statement Waterfall + Smart Indicators */}
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                         <div className="lg:col-span-7 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
@@ -3540,65 +3270,11 @@ export const AdminConsole: React.FC<Props> = ({
                           </table>
                         </div>
 
-                        {/* Smart Accounting Ratios & Breakdown */}
+                        {/* Smart Accounting Ratios */}
                         <div className="lg:col-span-5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-4 space-y-3.5">
                           <h6 className="font-extrabold text-xs text-[var(--theme-text-main)] mb-0">
                             {t.acctSmartAnalysisTitle}
                           </h6>
-
-                          {/* Visual Composition Bar */}
-                          <div className="space-y-1.5">
-                            <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
-                              {totExp > 0 && (
-                                <div
-                                  style={{ width: `${Math.min(100, (totExp / maxScale) * 100)}%` }}
-                                  className="bg-rose-500 h-full"
-                                />
-                              )}
-                              {totSal > 0 && (
-                                <div
-                                  style={{ width: `${Math.min(100, (totSal / maxScale) * 100)}%` }}
-                                  className="bg-orange-500 h-full"
-                                />
-                              )}
-                              {totAdv > 0 && (
-                                <div
-                                  style={{ width: `${Math.min(100, (totAdv / maxScale) * 100)}%` }}
-                                  className="bg-amber-500 h-full"
-                                />
-                              )}
-                              {tAmt > 0 && (
-                                <div
-                                  style={{ width: `${Math.min(100, (tAmt / maxScale) * 100)}%` }}
-                                  className="bg-slate-500 h-full"
-                                />
-                              )}
-                              {netP > 0 && (
-                                <div
-                                  style={{ width: `${Math.min(100, (netP / maxScale) * 100)}%` }}
-                                  className="bg-emerald-500 h-full"
-                                />
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold text-[var(--theme-text-muted)]">
-                              <span className="inline-flex items-center gap-1">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                {t.acctFinalNetProfit}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                                {t.acctTotalExpenses}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <span className="w-2 h-2 rounded-full bg-orange-500" />
-                                {t.acctTotalSalaries}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                                {t.acctTotalAdvances}
-                              </span>
-                            </div>
-                          </div>
 
                           <div className="divide-y divide-[var(--theme-border-soft)] text-xs">
                             <div className="flex justify-between py-2">
@@ -3658,10 +3334,10 @@ export const AdminConsole: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Off-screen PNG capture templates for Revenue, Employee Profits & Net Profit Reports */}
+      {/* Off-screen PNG capture templates for Revenue, Employee Profits & Net Profit Reports (with Vector Charts) */}
       {reportData && (
         <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
-          <div ref={reportCaptureRef} dir={docI18n.dir} className="report-capture-card">
+          <div ref={reportCaptureRef} dir={docI18n.dir} className="report-capture-card space-y-3">
             <UnifiedPrintHeader
               lang={docLang}
               brand={brand}
@@ -3671,7 +3347,7 @@ export const AdminConsole: React.FC<Props> = ({
               logoOnly
             />
             {reportData.paymentSummary && (
-              <div className="grid grid-cols-6 gap-2 mb-4 text-center text-[11px]">
+              <div className="grid grid-cols-6 gap-2 text-center text-[11px]">
                 {PAYMENT_KEYS.map((k) => (
                   <div
                     key={k}
@@ -3686,6 +3362,37 @@ export const AdminConsole: React.FC<Props> = ({
                 ))}
               </div>
             )}
+            <div className="grid grid-cols-2 gap-3">
+              <DonutBreakdownChart
+                printMode
+                title={docI18n.t.chartPaymentMixTitle}
+                currencySuffix={docI18n.t.currencyIqd}
+                centerLabel={docI18n.t.printGrandTotalLabel}
+                centerValue={reportData.grandTotalAmount.toLocaleString()}
+                emptyLabel={docI18n.t.expNoExpenses}
+                slices={PAYMENT_KEYS.map((k, idx) => ({
+                  label: docI18n.trPayment(k),
+                  value: Number(reportData.paymentSummary?.[k] || 0),
+                  color: CHART_PALETTE[idx % CHART_PALETTE.length],
+                }))}
+              />
+              <ComparisonBarChart
+                printMode
+                title={docI18n.t.chartRevenueByRoomTitle}
+                currencySuffix={docI18n.t.currencyIqd}
+                primaryLegend={docI18n.t.adminColCollected}
+                emptyLabel={docI18n.t.expNoExpenses}
+                items={reportData.rooms
+                  .filter((r) => r.totalAmount > 0)
+                  .sort((a, b) => b.totalAmount - a.totalAmount)
+                  .slice(0, 6)
+                  .map((r) => ({
+                    label: `${docI18n.t.publicRoomUnit} ${r.room} (${r.count})`,
+                    value: Number(r.totalAmount || 0),
+                    color: '#10b981',
+                  }))}
+              />
+            </div>
             <table className="w-full border-collapse text-xs text-center">
               <thead>
                 <tr className="bg-slate-900 text-white">
@@ -3727,7 +3434,7 @@ export const AdminConsole: React.FC<Props> = ({
             </table>
           </div>
 
-          <div ref={employeeReportCaptureRef} dir={docI18n.dir} className="report-capture-card">
+          <div ref={employeeReportCaptureRef} dir={docI18n.dir} className="report-capture-card space-y-3">
             <UnifiedPrintHeader
               lang={docLang}
               brand={brand}
@@ -3736,7 +3443,7 @@ export const AdminConsole: React.FC<Props> = ({
               compact
               logoOnly
             />
-            <div className="grid grid-cols-3 gap-2 mb-4 text-center text-xs">
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="border border-slate-300 rounded-lg p-2 bg-slate-50">
                 <div className="font-bold text-slate-600">{docI18n.t.adminActiveStaffKpi}</div>
                 <div className="font-extrabold tabular-nums mt-0.5">
@@ -3756,6 +3463,21 @@ export const AdminConsole: React.FC<Props> = ({
                 </div>
               </div>
             </div>
+            <ComparisonBarChart
+              printMode
+              title={docI18n.t.chartEmpPerformanceTitle}
+              currencySuffix={docI18n.t.currencyIqd}
+              primaryLegend={docI18n.t.printColEmpEarned}
+              secondaryLegend={docI18n.trPayment('نقدي')}
+              emptyLabel={docI18n.t.adminNoEmpProfits}
+              items={(reportData.employees || []).map((emp) => ({
+                label: `${emp.name} (${emp.count})`,
+                value: Number(emp.totalAmount || 0),
+                color: '#2563eb',
+                secondaryValue: Number(emp.byPayment?.['نقدي'] || 0),
+                secondaryColor: '#10b981',
+              }))}
+            />
             <table className="w-full border-collapse text-xs text-center">
               <thead>
                 <tr className="bg-slate-900 text-white">
@@ -3899,6 +3621,35 @@ export const AdminConsole: React.FC<Props> = ({
                         {netP.toLocaleString()} {docI18n.t.currencyIqd}
                       </div>
                     </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <ProfitBridgeChart
+                      printMode
+                      title={docI18n.t.chartNetProfitBridgeTitle}
+                      currencySuffix={docI18n.t.currencyIqd}
+                      bars={[
+                        { label: docI18n.t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
+                        { label: docI18n.t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                        { label: docI18n.t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                        { label: docI18n.t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                        { label: docI18n.tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                        { label: docI18n.t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
+                      ]}
+                    />
+                    <DonutBreakdownChart
+                      printMode
+                      title={docI18n.t.chartCostBreakdownTitle}
+                      currencySuffix={docI18n.t.currencyIqd}
+                      centerLabel={docI18n.t.acctTotalDeductions}
+                      centerValue={(totDed + tAmt).toLocaleString()}
+                      emptyLabel={docI18n.t.expNoExpenses}
+                      slices={[
+                        { label: docI18n.t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                        { label: docI18n.t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                        { label: docI18n.t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                        { label: docI18n.tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                      ]}
+                    />
                   </div>
                   <table className="w-full border-collapse text-xs">
                     <tbody>

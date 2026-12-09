@@ -808,6 +808,27 @@ const ar = {
   acctEmpLeavesCol: 'الإجازات',
   acctComparisonTitle: 'مقارنة الإيرادات مع المصاريف والرواتب والسلف',
   printNetProfitHeader: 'التقرير المحاسبي الذكي وصافي الأرباح',
+
+  // Financial Hub & Charts
+  hubTitle: 'النظام المحاسبي والمقارنة المالية',
+  hubBtnExpenses: 'إدارة وإدخال المصاريف',
+  hubBtnExpensesSub: 'تسجيل المصاريف والفئات والمقارنة',
+  hubBtnRevenues: 'الإيرادات وإيرادات الموظفين',
+  hubBtnRevenuesSub: 'تقرير الصندوق والغرف والموظفين',
+  hubBtnHr: 'إدارة رواتب وسلف الموظفين',
+  hubBtnHrSub: 'الرواتب الثابتة والسلف والإجازات',
+  hubBtnNetProfit: 'صافي الأرباح والمحاسبة الذكية',
+  hubBtnNetProfitSub: 'الضريبة، قائمة الدخل والتحليل',
+  expModalSubtitle: 'تسجيل المصاريف ضمن فئات ذكية ومقارنتها مع الأرباح',
+  chartRevenueByRoomTitle: 'الرسم البياني لإيرادات الغرف',
+  chartPaymentMixTitle: 'توزيع طرق الدفع',
+  chartEmpPerformanceTitle: 'مقارنة إيرادات الموظفين',
+  chartPayrollAdvancesTitle: 'مقارنة الرواتب الثابتة والسلف',
+  chartExpensesCatTitle: 'توزيع فئات المصاريف',
+  chartNetProfitBridgeTitle: 'المقارنة البيانية للأرباح والاستقطاعات',
+  chartCostBreakdownTitle: 'هيكل التكاليف والضريبة وصافي الربح',
+  printExpensesHeader: 'تقرير المصاريف التفصيلي',
+  printHrHeader: 'تقرير رواتب وسلف وإجازات الموظفين',
 };
 
 export type I18nKeys = keyof typeof ar;
@@ -1557,6 +1578,27 @@ const en: TranslationDict = {
   acctEmpLeavesCol: 'Leaves',
   acctComparisonTitle: 'Revenue vs Expenses, Salaries & Advances',
   printNetProfitHeader: 'Smart Accounting & Net Profit Report',
+
+  // Financial Hub & Charts
+  hubTitle: 'Accounting System & Financial Comparison',
+  hubBtnExpenses: 'Expenses Entry & Manager',
+  hubBtnExpensesSub: 'Log expenses & dynamic categories',
+  hubBtnRevenues: 'Revenues & Staff Earnings',
+  hubBtnRevenuesSub: 'General box, rooms & staff profits',
+  hubBtnHr: 'Staff Payroll & Advances',
+  hubBtnHrSub: 'Base salaries, advances & leaves',
+  hubBtnNetProfit: 'Net Profit & Smart Accounting',
+  hubBtnNetProfitSub: 'Tax rate, income statement & insights',
+  expModalSubtitle: 'Record categorized expenses and analyze financial impact',
+  chartRevenueByRoomTitle: 'Room Revenue Chart',
+  chartPaymentMixTitle: 'Payment Method Distribution',
+  chartEmpPerformanceTitle: 'Staff Revenue Comparison Chart',
+  chartPayrollAdvancesTitle: 'Base Salaries vs Advances Chart',
+  chartExpensesCatTitle: 'Expenses by Category Chart',
+  chartNetProfitBridgeTitle: 'Revenue vs Deductions & Net Profit Chart',
+  chartCostBreakdownTitle: 'Cost, Tax & Net Margin Structure',
+  printExpensesHeader: 'Detailed Expenses Report',
+  printHrHeader: 'Staff Payroll, Advances & Leaves Report',
 };
 
 const ckb: TranslationDict = {
@@ -2303,6 +2345,27 @@ const ckb: TranslationDict = {
   acctEmpLeavesCol: 'مۆڵەت',
   acctComparisonTitle: 'بەراوردی داهات لەگەڵ خەرجی و مووچە و سلفە',
   printNetProfitHeader: 'ڕاپۆرتی ژمێریاری زیرەک و قازانجی خاوێن',
+
+  // Financial Hub & Charts
+  hubTitle: 'سیستەمی ژمێریاری و بەراوردی دارایی',
+  hubBtnExpenses: 'تۆمار و بەڕێوەبردنی خەرجییەکان',
+  hubBtnExpensesSub: 'خەرجی و پۆلەکان و بەراوردکاری',
+  hubBtnRevenues: 'داهاتی گشتی و کارمەندان',
+  hubBtnRevenuesSub: 'سندووق و ژوورەکان و قازانجی کارمەندان',
+  hubBtnHr: 'مووچە و سلفە و مۆڵەتی کارمەندان',
+  hubBtnHrSub: 'دیاریکردنی مووچە و سلفە و مۆڵەت',
+  hubBtnNetProfit: 'قازانجی خاوێن و ژمێریاری زیرەک',
+  hubBtnNetProfitSub: 'باج، لیستی داهات و شیکاری',
+  expModalSubtitle: 'تۆمارکردنی خەرجی بە پۆلە زیرەکەکان و بەراورد لەگەڵ قازانج',
+  chartRevenueByRoomTitle: 'هێڵکاری داهاتی ژوورەکان',
+  chartPaymentMixTitle: 'دابەشبوونی شێوازەکانی پارەدان',
+  chartEmpPerformanceTitle: 'بەراوردی داهاتی کارمەندان',
+  chartPayrollAdvancesTitle: 'بەراوردی مووچە و سلفەکان',
+  chartExpensesCatTitle: 'دابەشبوونی پۆلەکانی خەرجی',
+  chartNetProfitBridgeTitle: 'بەراوردی داهات و لێبڕین و قازانجی خاوێن',
+  chartCostBreakdownTitle: 'پێکهاتەی تێچوو و باج و قازانج',
+  printExpensesHeader: 'ڕاپۆرتی وردەکاری خەرجییەکان',
+  printHrHeader: 'ڕاپۆرتی مووچە و سلفە و مۆڵەتی کارمەندان',
 };
 
 const kmr: TranslationDict = {
@@ -3049,6 +3112,27 @@ const kmr: TranslationDict = {
   acctEmpLeavesCol: 'مۆلەت',
   acctComparisonTitle: 'هەڤبەرکرنا داهاتی دگەل مەزاختی و مووچە و سلفان',
   printNetProfitHeader: 'ڕاپۆرتا ژمێریارییا زیرەک و قازانجا خاوێن',
+
+  // Financial Hub & Charts
+  hubTitle: 'سیستەمێ ژمێریاری و هەڤبەرکرنا دارایی',
+  hubBtnExpenses: 'تۆمارکرن و ڕێڤەبرنا مەزاختییان',
+  hubBtnExpensesSub: 'مەزاختی و پۆل و هەڤبەرکرن',
+  hubBtnRevenues: 'داهاتێ گشتی و فەرمانبەران',
+  hubBtnRevenuesSub: 'سندووق و ژۆر و قازانجا فەرمانبەران',
+  hubBtnHr: 'مووچە و سلفە و مۆلەتا فەرمانبەران',
+  hubBtnHrSub: 'مووچەیێ نەگۆر و سلفە و مۆلەت',
+  hubBtnNetProfit: 'قازانجا خاوێن و ژمێریارییا زیرەک',
+  hubBtnNetProfitSub: 'باج، لیستا داهاتی و شیکارکرن',
+  expModalSubtitle: 'تۆمارکرنا مەزاختییان ب پۆلێن زیرەک و هەڤبەرکرن دگەل قازانجێ',
+  chartRevenueByRoomTitle: 'نەخشێ داهاتێ ژۆران',
+  chartPaymentMixTitle: 'دابەشبوونا ڕێکێن پارەدانێ',
+  chartEmpPerformanceTitle: 'هەڤبەرکرنا داهاتێ فەرمانبەران',
+  chartPayrollAdvancesTitle: 'هەڤبەرکرنا مووچە و سلفان',
+  chartExpensesCatTitle: 'دابەشبوونا پۆلێن مەزاختییان',
+  chartNetProfitBridgeTitle: 'هەڤبەرکرنا داهات و بڕین و قازانجا خاوێن',
+  chartCostBreakdownTitle: 'پێکهاتەیا تێچوو و باج و قازانجێ',
+  printExpensesHeader: 'ڕاپۆرتا هورکارییا مەزاختییان',
+  printHrHeader: 'ڕاپۆرتا مووچە و سلفە و مۆلەتا فەرمانبەران',
 };
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {

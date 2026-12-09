@@ -1,10 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Coins, Trash2, Users, X } from 'lucide-react';
-import { useI18n } from '../lib/i18n';
-import type { EmployeePublic, HrEntry, HrEntryKind } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Check, Coins, Printer, Share2, Trash2, Users, X } from 'lucide-react';
+import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
+import { captureElementToPngAndShare } from '../lib/utils';
+import type { EmployeePublic, HotelBrandInfo, HrEntry, HrEntryKind } from '../types';
+import { ComparisonBarChart } from './FinancialCharts';
+import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
+import { DocumentLangSelector } from './ShellComponents';
 
 interface StaffHrModalProps {
   open: boolean;
+  brand: HotelBrandInfo;
   employees: EmployeePublic[];
   hrEntries: HrEntry[];
   initialEmployeeName?: string;
@@ -22,6 +27,7 @@ interface StaffHrModalProps {
     note: string;
   }) => Promise<boolean>;
   onDeleteHrEntry: (entryId: string) => Promise<void>;
+  onPrint: (payload: PrintPayload) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }
 
@@ -39,6 +45,7 @@ function calcInclusiveDays(fromStr: string, toStr: string): number {
 
 export const StaffHrModal: React.FC<StaffHrModalProps> = ({
   open,
+  brand,
   employees,
   hrEntries,
   initialEmployeeName,
@@ -47,9 +54,11 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
   onSaveSalary,
   onAddHrEntry,
   onDeleteHrEntry,
+  onPrint,
   showAlert,
 }) => {
-  const { t, tf } = useI18n();
+  const { t, tf, lang } = useI18n();
+  const [docLang, setDocLang] = useState<AppLanguage>(lang === 'en' ? 'en' : 'ar');
   const [salaryDrafts, setSalaryDrafts] = useState<Record<string, string>>({});
   const [actionTab, setActionTab] = useState<HrEntryKind>('advance');
   const [selectedEmp, setSelectedEmp] = useState<string>('');
@@ -59,11 +68,18 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
   const [leaveTo, setLeaveTo] = useState(todayIso());
   const [leaveDays, setLeaveDays] = useState('1');
   const [note, setNote] = useState('');
+  const captureRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setDocLang(lang === 'en' ? 'en' : 'ar');
+  }, [lang]);
+
+  const docI18n = getI18nForLang(docLang);
 
   useEffect(() => {
     const nextDrafts: Record<string, string> = {};
     for (const emp of employees) {
-      nextDrafts[emp.name] = String(Number(emp.salary || 0));
+      nextDrafts[emp.name] = String(Math.round(Number(emp.salary || 0)));
     }
     setSalaryDrafts(nextDrafts);
   }, [employees]);
@@ -91,9 +107,9 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
     for (const entry of hrEntries) {
       const cur = map.get(entry.employeeName) || { advances: 0, leaveDays: 0 };
       if (entry.kind === 'advance') {
-        cur.advances += Number(entry.amount || 0);
+        cur.advances += Math.round(Number(entry.amount || 0));
       } else if (entry.kind === 'leave') {
-        cur.leaveDays += Number(entry.leaveDays || 0);
+        cur.leaveDays += Math.round(Number(entry.leaveDays || 0));
       }
       map.set(entry.employeeName, cur);
     }
@@ -101,12 +117,15 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
   }, [employees, hrEntries]);
 
   const kpis = useMemo(() => {
-    const totalSalaries = employees.reduce((sum, emp) => sum + Number(emp.salary || 0), 0);
+    const totalSalaries = employees.reduce(
+      (sum, emp) => sum + Math.round(Number(emp.salary || 0)),
+      0
+    );
     let totalAdvances = 0;
     let totalLeaveDays = 0;
     for (const entry of hrEntries) {
-      if (entry.kind === 'advance') totalAdvances += Number(entry.amount || 0);
-      if (entry.kind === 'leave') totalLeaveDays += Number(entry.leaveDays || 0);
+      if (entry.kind === 'advance') totalAdvances += Math.round(Number(entry.amount || 0));
+      if (entry.kind === 'leave') totalLeaveDays += Math.round(Number(entry.leaveDays || 0));
     }
     return { totalSalaries, totalAdvances, totalLeaveDays };
   }, [employees, hrEntries]);
@@ -122,7 +141,7 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
     }
 
     if (actionTab === 'advance') {
-      const amt = Math.max(0, Number(advAmount || 0));
+      const amt = Math.round(Number(advAmount || 0));
       if (!Number.isFinite(amt) || amt <= 0) {
         showAlert(t.notice, t.hrAdvanceAmtLabel, 'warn');
         return;
@@ -167,7 +186,7 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-[20px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
+        className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-[20px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
       >
         {/* Modal Header */}
         <div className="btn-grad-primary rounded-none flex items-center justify-between gap-2 px-5 py-3.5 text-white">
@@ -186,6 +205,89 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Bilingual Print & Share Toolbar */}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex flex-wrap items-center justify-between gap-2">
+          <DocumentLangSelector value={docLang} onChange={setDocLang} compact bilingualOnly />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onPrint({
+                  kind: 'hr_report',
+                  lang: docLang,
+                  brand,
+                  employees,
+                  hrEntries,
+                  totalSalaries: kpis.totalSalaries,
+                  totalAdvances: kpis.totalAdvances,
+                  totalLeaveDays: kpis.totalLeaveDays,
+                })
+              }
+              className="btn-grad-secondary px-3.5 py-2 text-xs min-h-[36px] whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{t.print}</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await captureElementToPngAndShare(
+                  captureRef.current,
+                  `staff-payroll-hr-${todayIso()}.png`,
+                  brand.hotelPhone,
+                  {
+                    brand,
+                    lang: docLang,
+                    logoOnly: true,
+                    title: docI18n.t.printHrHeader,
+                    subtitle: employees.map((e) => e.name).join(' · '),
+                    summaryBoxes: [
+                      {
+                        label: docI18n.t.hrTotalSalariesKpi,
+                        value: `${kpis.totalSalaries.toLocaleString()} ${docI18n.t.currencyIqd}`,
+                      },
+                      {
+                        label: docI18n.t.hrTotalAdvancesKpi,
+                        value: `${kpis.totalAdvances.toLocaleString()} ${docI18n.t.currencyIqd}`,
+                      },
+                      {
+                        label: docI18n.t.hrTotalLeavesKpi,
+                        value: String(kpis.totalLeaveDays),
+                      },
+                    ],
+                    headers: [
+                      docI18n.t.hrSelectEmpLabel,
+                      docI18n.t.hrColSalary,
+                      docI18n.t.hrColAdvances,
+                      docI18n.t.hrColLeaves,
+                    ],
+                    rows: employees.map((emp) => {
+                      const stats = empStatsMap.get(emp.name) || { advances: 0, leaveDays: 0 };
+                      return [
+                        emp.name,
+                        `${Math.round(Number(emp.salary || 0)).toLocaleString()} ${docI18n.t.currencyIqd}`,
+                        `${stats.advances.toLocaleString()} ${docI18n.t.currencyIqd}`,
+                        String(stats.leaveDays),
+                      ];
+                    }),
+                    footerRow: [
+                      docI18n.t.printGrandTotalLabel,
+                      `${kpis.totalSalaries.toLocaleString()} ${docI18n.t.currencyIqd}`,
+                      `${kpis.totalAdvances.toLocaleString()} ${docI18n.t.currencyIqd}`,
+                      String(kpis.totalLeaveDays),
+                    ],
+                  }
+                );
+                if (!ok) showAlert(t.error, t.errGenericOp, 'error');
+              }}
+              className="btn-grad-success px-3.5 py-2 text-xs min-h-[36px] whitespace-nowrap"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{t.adminSharePngBtn}</span>
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content */}
@@ -218,7 +320,28 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
             </div>
           </div>
 
-          {/* Structured Payroll Sheet Table */}
+          {/* Payroll & Advances Visual Chart */}
+          {employees.length > 0 && (
+            <ComparisonBarChart
+              title={t.chartPayrollAdvancesTitle}
+              primaryLegend={t.hrColSalary}
+              secondaryLegend={t.hrColAdvances}
+              items={employees.map((emp) => {
+                const stats = empStatsMap.get(emp.name) || { advances: 0, leaveDays: 0 };
+                return {
+                  label: emp.name,
+                  value: Math.round(Number(emp.salary || 0)),
+                  secondaryValue: stats.advances,
+                  color: '#2563eb',
+                  secondaryColor: '#f59e0b',
+                };
+              })}
+              currencySuffix={t.currencyIqd}
+              emptyLabel={t.adminNoEmployees}
+            />
+          )}
+
+          {/* Structured Payroll Sheet Table (step=1 integer amounts) */}
           <div className="overflow-x-auto rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)]">
             <table className="w-full text-center text-xs sm:text-sm">
               <thead className="bg-[#0f172a] text-white">
@@ -256,26 +379,21 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
                         <td className="py-2.5 px-3 tabular-nums text-[var(--theme-text-muted)] font-bold">
                           {idx + 1}
                         </td>
-                        <td className="py-2.5 px-3 text-start font-extrabold">
-                          <span className="inline-flex items-center gap-2">
-                            {isHighlighted && (
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                            )}
-                            <span>{emp.name}</span>
-                          </span>
-                        </td>
+                        <td className="py-2.5 px-3 text-start font-extrabold">{emp.name}</td>
                         <td className="py-2 px-3">
                           <input
                             type="number"
+                            inputMode="numeric"
                             min={0}
-                            step={1000}
-                            value={salaryDrafts[emp.name] ?? String(Number(emp.salary || 0))}
+                            step={1}
+                            value={salaryDrafts[emp.name] ?? String(Math.round(Number(emp.salary || 0)))}
                             onChange={(e) =>
                               setSalaryDrafts((prev) => ({
                                 ...prev,
                                 [emp.name]: e.target.value,
                               }))
                             }
+                            placeholder="250000"
                             className="hotel-input w-36 max-w-full mx-auto px-2.5 py-1.5 text-center text-xs sm:text-sm font-bold tabular-nums"
                           />
                         </td>
@@ -341,7 +459,10 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSubmitEntry} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <form
+              onSubmit={handleSubmitEntry}
+              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+            >
               <div className="sm:col-span-3">
                 <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">
                   {t.hrSelectEmpLabel}
@@ -367,11 +488,12 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
                     </label>
                     <input
                       type="number"
+                      inputMode="numeric"
                       min={1}
-                      step={500}
+                      step={1}
                       value={advAmount}
                       onChange={(e) => setAdvAmount(e.target.value)}
-                      placeholder="0"
+                      placeholder="25000"
                       className="hotel-input w-full px-2.5 py-2 text-xs font-bold tabular-nums"
                     />
                   </div>
@@ -438,8 +560,10 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
                     </label>
                     <input
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       max={366}
+                      step={1}
                       value={leaveDays}
                       onChange={(e) => setLeaveDays(e.target.value)}
                       className="hotel-input w-full px-2 py-2 text-center text-xs font-bold tabular-nums"
@@ -503,26 +627,11 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
                       >
                         <td className="py-2 px-2.5 text-start font-bold">{entry.employeeName}</td>
                         <td className="py-2 px-2.5 font-bold">
-                          <span
-                            className={`inline-flex items-center gap-1.5 ${
-                              entry.kind === 'advance'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-sky-600 dark:text-sky-400'
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                entry.kind === 'advance' ? 'bg-amber-500' : 'bg-sky-500'
-                              }`}
-                            />
-                            <span>
-                              {entry.kind === 'advance' ? t.hrKindAdvance : t.hrKindLeave}
-                            </span>
-                          </span>
+                          {entry.kind === 'advance' ? t.hrKindAdvance : t.hrKindLeave}
                         </td>
                         <td className="py-2 px-2.5 font-extrabold tabular-nums">
                           {entry.kind === 'advance'
-                            ? `${Number(entry.amount || 0).toLocaleString()} ${t.currencyIqd}`
+                            ? `${Math.round(Number(entry.amount || 0)).toLocaleString()} ${t.currencyIqd}`
                             : `${entry.leaveDays} ${t.hrColLeaves}`}
                         </td>
                         <td className="py-2 px-2.5 tabular-nums text-[var(--theme-text-muted)]">
@@ -551,6 +660,88 @@ export const StaffHrModal: React.FC<StaffHrModalProps> = ({
               </table>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Off-screen PNG Capture Card */}
+      <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
+        <div ref={captureRef} dir={docI18n.dir} className="report-capture-card space-y-3">
+          <UnifiedPrintHeader
+            lang={docLang}
+            brand={brand}
+            title={docI18n.t.printHrHeader}
+            subtitle={employees.map((e) => e.name).join(' · ')}
+            compact
+            logoOnly
+          />
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="border border-blue-300 rounded-lg p-2 bg-blue-50 text-blue-900">
+              <div className="font-bold">{docI18n.t.hrTotalSalariesKpi}</div>
+              <div className="font-extrabold tabular-nums mt-0.5">
+                {kpis.totalSalaries.toLocaleString()} {docI18n.t.currencyIqd}
+              </div>
+            </div>
+            <div className="border border-amber-300 rounded-lg p-2 bg-amber-50 text-amber-900">
+              <div className="font-bold">{docI18n.t.hrTotalAdvancesKpi}</div>
+              <div className="font-extrabold tabular-nums mt-0.5">
+                {kpis.totalAdvances.toLocaleString()} {docI18n.t.currencyIqd}
+              </div>
+            </div>
+            <div className="border border-sky-300 rounded-lg p-2 bg-sky-50 text-sky-900">
+              <div className="font-bold">{docI18n.t.hrTotalLeavesKpi}</div>
+              <div className="font-extrabold tabular-nums mt-0.5">{kpis.totalLeaveDays}</div>
+            </div>
+          </div>
+
+          {employees.length > 0 && (
+            <ComparisonBarChart
+              title={docI18n.t.chartPayrollAdvancesTitle}
+              primaryLegend={docI18n.t.hrColSalary}
+              secondaryLegend={docI18n.t.hrColAdvances}
+              items={employees.map((emp) => {
+                const stats = empStatsMap.get(emp.name) || { advances: 0, leaveDays: 0 };
+                return {
+                  label: emp.name,
+                  value: Math.round(Number(emp.salary || 0)),
+                  secondaryValue: stats.advances,
+                  color: '#2563eb',
+                  secondaryColor: '#f59e0b',
+                };
+              })}
+              currencySuffix={docI18n.t.currencyIqd}
+              printMode
+            />
+          )}
+
+          <table className="w-full border-collapse text-xs text-center">
+            <thead>
+              <tr className="bg-slate-900 text-white">
+                <th className="p-2 border border-slate-900 text-start">
+                  {docI18n.t.hrSelectEmpLabel}
+                </th>
+                <th className="p-2 border border-slate-900">{docI18n.t.hrColSalary}</th>
+                <th className="p-2 border border-slate-900">{docI18n.t.hrColAdvances}</th>
+                <th className="p-2 border border-slate-900">{docI18n.t.hrColLeaves}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {employees.map((emp) => {
+                const stats = empStatsMap.get(emp.name) || { advances: 0, leaveDays: 0 };
+                return (
+                  <tr key={emp.id || emp.name}>
+                    <td className="p-2 border border-slate-300 text-start font-bold">{emp.name}</td>
+                    <td className="p-2 border border-slate-300 tabular-nums font-bold">
+                      {Math.round(Number(emp.salary || 0)).toLocaleString()} {docI18n.t.currencyIqd}
+                    </td>
+                    <td className="p-2 border border-slate-300 tabular-nums font-bold text-amber-800">
+                      {stats.advances.toLocaleString()} {docI18n.t.currencyIqd}
+                    </td>
+                    <td className="p-2 border border-slate-300 tabular-nums">{stats.leaveDays}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

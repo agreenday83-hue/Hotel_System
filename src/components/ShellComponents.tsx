@@ -357,8 +357,12 @@ export const DocumentLangSelector: React.FC<{
   value: import('../lib/i18n').AppLanguage;
   onChange: (lang: import('../lib/i18n').AppLanguage) => void;
   compact?: boolean;
-}> = ({ value, onChange, compact = false }) => {
+  bilingualOnly?: boolean;
+}> = ({ value, onChange, compact = false, bilingualOnly = false }) => {
   const { t } = useI18n();
+  const options = bilingualOnly
+    ? LANGUAGE_OPTIONS.filter((opt) => opt.id === 'ar' || opt.id === 'en')
+    : LANGUAGE_OPTIONS;
   return (
     <div
       className={`rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface-subtle)] ${
@@ -369,12 +373,14 @@ export const DocumentLangSelector: React.FC<{
         <Globe className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
         <span>{t.docLangLabel}</span>
       </span>
-      <div className="grid grid-cols-4 gap-1 flex-1 min-w-[200px] sm:flex-initial">
-        {LANGUAGE_OPTIONS.map((opt) => {
+      <div
+        className={`grid ${bilingualOnly ? 'grid-cols-2 min-w-[140px]' : 'grid-cols-4 min-w-[200px]'} gap-1 flex-1 sm:flex-initial`}
+      >
+        {options.map((opt) => {
           const active = value === opt.id;
           const shortTitle =
             opt.id === 'ar'
-              ? 'عربي'
+              ? 'العربية'
               : opt.id === 'en'
                 ? 'English'
                 : opt.id === 'ckb'
@@ -385,7 +391,7 @@ export const DocumentLangSelector: React.FC<{
               key={opt.id}
               type="button"
               onClick={() => onChange(opt.id)}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap ${
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap ${
                 active
                   ? 'btn-grad-primary text-white shadow-xs'
                   : 'bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] hover:border-blue-500/60'
