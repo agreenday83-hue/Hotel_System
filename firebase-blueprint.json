@@ -164,13 +164,14 @@
     },
     "HotelPrivateConfig": {
       "title": "HotelPrivateConfig",
-      "description": "Protected hotel security hashes, license configuration, and TWA Play Store metadata.",
+      "description": "Protected hotel security hashes, license configuration, tax rate, and TWA Play Store metadata.",
       "type": "object",
       "properties": {
         "adminPasswordHash": { "type": "string", "minLength": 10, "maxLength": 300 },
         "devPasswordHash": { "type": "string", "maxLength": 300 },
         "licenseActive": { "type": "boolean" },
         "licenseExpiryDate": { "type": "string", "maxLength": 20 },
+        "taxPercent": { "type": "number" },
         "playConfig": { "type": "object" },
         "ownerUid": {
           "type": "string",
@@ -192,12 +193,13 @@
     },
     "EmployeeAccount": {
       "title": "EmployeeAccount",
-      "description": "Reception employee account with hashed PIN for staff role verification.",
+      "description": "Reception employee account with hashed PIN and optional fixed monthly salary.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "passwordHash": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "salary": { "type": "number" },
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -408,6 +410,52 @@
         "ownerUid",
         "createdAt"
       ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Hotel operational expense item with dynamic category for accounting and net profit calculation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "expenseDate": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 400 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "amount", "expenseDate", "note", "ownerUid", "createdAt"]
+    },
+    "HrEntry": {
+      "title": "HrEntry",
+      "description": "Employee salary advance or granted leave record managed by hotel owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["advance", "leave"] },
+        "amount": { "type": "number" },
+        "leaveDays": { "type": "integer" },
+        "fromDate": { "type": "string", "maxLength": 20 },
+        "toDate": { "type": "string", "maxLength": 20 },
+        "entryDate": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 400 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "employeeName",
+        "kind",
+        "amount",
+        "leaveDays",
+        "fromDate",
+        "toDate",
+        "entryDate",
+        "note",
+        "ownerUid",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -429,11 +477,11 @@
     },
     "/hotels/{hotelId}/config/private": {
       "schema": { "$ref": "#/entities/HotelPrivateConfig" },
-      "description": "Protected tenant credentials, license state, and Play Store TWA configuration."
+      "description": "Protected tenant credentials, license state, tax rate, and Play Store TWA configuration."
     },
     "/hotels/{hotelId}/employees/{empId}": {
       "schema": { "$ref": "#/entities/EmployeeAccount" },
-      "description": "Hotel staff PIN accounts managed by the hotel owner."
+      "description": "Hotel staff PIN accounts and salaries managed by the hotel owner."
     },
     "/hotels/{hotelId}/public_rooms/{roomId}": {
       "schema": { "$ref": "#/entities/PublicRoom" },
@@ -454,6 +502,14 @@
     "/hotels/{hotelId}/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Immutable tenant operational audit trail for checkin, extend, checkout, and booking actions readable only by the hotel owner."
+    },
+    "/hotels/{hotelId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Hotel operational expenses categorized dynamically, accessible only by the hotel owner."
+    },
+    "/hotels/{hotelId}/hr_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/HrEntry" },
+      "description": "Employee salary advances and granted leaves managed exclusively by the hotel owner."
     }
   }
 }

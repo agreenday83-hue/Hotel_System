@@ -16,7 +16,37 @@ export type PaymentMethod = 'نقدي' | 'FIB' | 'Zaincash' | 'Fastpay' | 'Qcard
 export type ColorTheme = 'navy' | 'warm' | 'dark';
 
 export interface EmployeePublic {
+  id?: string;
   name: string;
+  salary?: number;
+}
+
+export interface ExpenseRecord {
+  id: string;
+  category: string;
+  amount: number;
+  expenseDate: string;
+  note: string;
+}
+
+export type HrEntryKind = 'advance' | 'leave';
+
+export interface HrEntry {
+  id: string;
+  employeeName: string;
+  kind: HrEntryKind;
+  amount: number;
+  leaveDays: number;
+  fromDate: string;
+  toDate: string;
+  entryDate: string;
+  note: string;
+}
+
+export interface ExpenseCategorySummary {
+  category: string;
+  totalAmount: number;
+  count: number;
 }
 
 export interface KnownGuest {
@@ -171,6 +201,9 @@ export interface AppStateResponse extends HotelBrandInfo {
   rooms: RoomData[];
   knownGuests?: KnownGuest[];
   playConfig?: PlayStoreConfig;
+  taxPercent?: number;
+  expenses?: ExpenseRecord[];
+  hrEntries?: HrEntry[];
   appWebUrl?: string;
 }
 
@@ -194,13 +227,35 @@ export interface CheckoutReportRoomRow {
   totalAmount: number;
 }
 
+export interface CheckoutReportEmployeeRow {
+  name: string;
+  count: number;
+  totalAmount: number;
+  byPayment?: Record<string, number>;
+  salary?: number;
+  advancesTotal?: number;
+  leaveDaysTotal?: number;
+}
+
 export interface CheckoutReportResponse {
   rooms: CheckoutReportRoomRow[];
+  employees?: CheckoutReportEmployeeRow[];
   grandTotalCount: number;
   grandTotalAmount: number;
   paymentSummary?: Record<string, number>;
   activeAdvanceSummary?: Record<string, number>;
   activeAdvanceTotal?: number;
+  expenses?: ExpenseRecord[];
+  expensesByCategory?: ExpenseCategorySummary[];
+  totalExpenses?: number;
+  hrAdvances?: HrEntry[];
+  hrLeaves?: HrEntry[];
+  totalAdvances?: number;
+  totalSalaries?: number;
+  taxPercent?: number;
+  profitBeforeTax?: number;
+  taxAmount?: number;
+  netProfit?: number;
 }
 
 export interface UndoSnapshotPayload {

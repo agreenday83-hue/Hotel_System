@@ -403,7 +403,8 @@ export const DocumentLangSelector: React.FC<{
 export const ThemeSwitcherButton: React.FC<{
   theme: ColorTheme;
   onChange: (t: ColorTheme) => void;
-}> = ({ theme, onChange }) => {
+  iconOnly?: boolean;
+}> = ({ theme, onChange, iconOnly = false }) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
@@ -430,15 +431,22 @@ export const ThemeSwitcherButton: React.FC<{
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={t.themeAriaLabel}
-        title={t.themeModalTitle}
-        className="btn bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl text-white w-[38px] h-[38px] p-0 shrink-0 inline-flex items-center justify-center transition cursor-pointer"
-      >
-        <Palette className="w-4 h-4" />
-      </button>
+      <div className="theme-toggle-bar" role="group" aria-label={t.themeAriaLabel}>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title={t.themeLabel}
+          aria-label={t.themeAriaLabel}
+          className={
+            iconOnly
+              ? 'w-9 h-9 p-0 rounded-lg inline-flex items-center justify-center cursor-pointer bg-transparent text-[var(--theme-text-main)]'
+              : 'px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer bg-transparent text-[var(--theme-text-main)]'
+          }
+        >
+          <Palette className="w-4 h-4 text-[var(--theme-accent-primary)]" />
+          {!iconOnly && <span>{t.themeLabel}</span>}
+        </button>
+      </div>
 
       {open && (
         <div
@@ -505,7 +513,7 @@ export const HeaderLangAndThemeControls: React.FC<{
 }> = ({ theme, onThemeChange, showTheme = true }) => (
   <div className="inline-flex items-center gap-1.5 shrink-0">
     <LanguageSwitcherButton />
-    {showTheme && <ThemeSwitcherButton theme={theme} onChange={onThemeChange} />}
+    {showTheme && <ThemeSwitcherButton theme={theme} onChange={onThemeChange} iconOnly />}
   </div>
 );
 
@@ -569,25 +577,10 @@ export const AlertModal: React.FC<{
 
 export const SystemFooter: React.FC<{
   brand?: Partial<HotelBrandInfo> | null;
-  onSecretTrigger?: () => void;
-}> = ({ brand, onSecretTrigger }) => {
-  const tapTimestampsRef = React.useRef<number[]>([]);
-
-  const handleIconTap = () => {
-    if (!onSecretTrigger) return;
-    const now = Date.now();
-    const recent = tapTimestampsRef.current.filter((ts) => now - ts < 2200);
-    recent.push(now);
-    tapTimestampsRef.current = recent;
-    if (recent.length >= 5) {
-      tapTimestampsRef.current = [];
-      onSecretTrigger();
-    }
-  };
-
+}> = ({ brand }) => {
   return (
     <footer className="text-center py-4 mt-4 border-t border-[var(--theme-border-soft)] text-[var(--theme-text-muted)] text-xs">
-      <div className="mb-1 flex items-center justify-center gap-2" onClick={handleIconTap}>
+      <div className="mb-1 flex items-center justify-center gap-2">
         <ProgramIconImg
           brand={brand}
           className="program-footer-icon w-[30px] h-[30px]"

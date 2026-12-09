@@ -214,10 +214,10 @@ export const AdminFirebaseDataModal: React.FC<Props> = ({ open, onClose, showAle
           </button>
         </div>
 
-        {/* Info & Actions Bar (Employees only) */}
+        {/* Info & Actions Bar */}
         <div className="px-4 sm:px-5 py-3 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-bold px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)] text-[var(--theme-text-main)]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--theme-text-main)] px-3 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)] tabular-nums">
               <Users className="w-3.5 h-3.5 text-[var(--theme-accent-primary)]" />
               <span>{t.auditEmployeesLabel} {data?.employees.length ?? 0}</span>
             </span>

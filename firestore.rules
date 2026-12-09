@@ -155,12 +155,13 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'adminPasswordHash', 'devPasswordHash', 'licenseActive',
-        'licenseExpiryDate', 'playConfig', 'ownerUid', 'updatedAt'
+        'licenseExpiryDate', 'taxPercent', 'playConfig', 'ownerUid', 'updatedAt'
       ]) &&
       data.adminPasswordHash is string && data.adminPasswordHash.size() >= 10 && data.adminPasswordHash.size() <= 300 &&
       data.devPasswordHash is string && data.devPasswordHash.size() <= 300 &&
       data.licenseActive is bool &&
       data.licenseExpiryDate is string && data.licenseExpiryDate.size() <= 20 &&
+      (!('taxPercent' in data) || (data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 100)) &&
       isValidPlayConfig(data.playConfig) &&
       isValidId(data.ownerUid) &&
       data.updatedAt is timestamp;
@@ -168,10 +169,11 @@ service cloud.firestore {
 
     function isValidEmployee(data) {
       return data.keys().hasAll(['id', 'name', 'passwordHash', 'ownerUid', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'passwordHash', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'passwordHash', 'salary', 'ownerUid', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
         data.passwordHash is string && data.passwordHash.size() >= 10 && data.passwordHash.size() <= 300 &&
+        (!('salary' in data) || (data.salary is number && data.salary >= 0 && data.salary <= 1000000000)) &&
         isValidId(data.ownerUid) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -336,6 +338,44 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+        'id', 'category', 'amount', 'expenseDate', 'note', 'ownerUid', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'category', 'amount', 'expenseDate', 'note', 'ownerUid', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+      data.amount is number && data.amount > 0 && data.amount <= 1000000000 &&
+      data.expenseDate is string && data.expenseDate.size() >= 10 && data.expenseDate.size() <= 20 &&
+      data.note is string && data.note.size() <= 400 &&
+      isValidId(data.ownerUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidHrEntry(data) {
+      return data.keys().hasAll([
+        'id', 'employeeName', 'kind', 'amount', 'leaveDays',
+        'fromDate', 'toDate', 'entryDate', 'note', 'ownerUid', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'employeeName', 'kind', 'amount', 'leaveDays',
+        'fromDate', 'toDate', 'entryDate', 'note', 'ownerUid', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 60 &&
+      data.kind in ['advance', 'leave'] &&
+      data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+      data.leaveDays is int && data.leaveDays >= 0 && data.leaveDays <= 366 &&
+      data.fromDate is string && data.fromDate.size() <= 20 &&
+      data.toDate is string && data.toDate.size() <= 20 &&
+      data.entryDate is string && data.entryDate.size() >= 10 && data.entryDate.size() <= 20 &&
+      data.note is string && data.note.size() <= 400 &&
+      isValidId(data.ownerUid) &&
+      data.createdAt is timestamp;
+    }
+
     // ==================== Collection Rules ====================
 
     match /test/{docId} {
@@ -496,7 +536,7 @@ service cloud.firestore {
               (
                 isHotelOwner(hotelId) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
-                  'adminPasswordHash', 'playConfig', 'updatedAt'
+                  'adminPasswordHash', 'playConfig', 'taxPercent', 'updatedAt'
                 ])
               ) || (
                 isSystemDeveloper() &&
@@ -528,7 +568,7 @@ service cloud.firestore {
           incoming().ownerUid == existing().ownerUid &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'passwordHash', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'passwordHash', 'salary', 'updatedAt']);
         allow delete: if isValidId(hotelId) && isValidId(empId) && isHotelOwner(hotelId);
       }
 
@@ -630,6 +670,34 @@ service cloud.firestore {
           incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
           incoming().createdAt == request.time;
         allow update, delete: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(hotelId) && isValidId(expenseId) && isHotelOwner(hotelId);
+        allow list: if isHotelOwner(hotelId) &&
+          resource.data.ownerUid == get(hotelRootPath(hotelId)).data.ownerUid;
+        allow create: if isValidId(hotelId) && isValidId(expenseId) &&
+          isHotelOwner(hotelId) &&
+          isValidExpense(incoming()) &&
+          incoming().id == expenseId &&
+          incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(hotelId) && isValidId(expenseId) && isHotelOwner(hotelId);
+      }
+
+      match /hr_entries/{entryId} {
+        allow get: if isValidId(hotelId) && isValidId(entryId) && isHotelOwner(hotelId);
+        allow list: if isHotelOwner(hotelId) &&
+          resource.data.ownerUid == get(hotelRootPath(hotelId)).data.ownerUid;
+        allow create: if isValidId(hotelId) && isValidId(entryId) &&
+          isHotelOwner(hotelId) &&
+          isValidHrEntry(incoming()) &&
+          incoming().id == entryId &&
+          incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(hotelId) && isValidId(entryId) && isHotelOwner(hotelId);
       }
     }
   }

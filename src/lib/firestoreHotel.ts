@@ -25,6 +25,10 @@ import type {
   AuditLogRecord,
   CheckoutReportResponse,
   EmployeePublic,
+  ExpenseCategorySummary,
+  ExpenseRecord,
+  HrEntry,
+  HrEntryKind,
   KnownGuest,
   PaymentMethod,
   PlayStoreConfig,
@@ -137,6 +141,7 @@ interface HotelPrivateDoc {
   devPasswordHash: string;
   licenseActive: boolean;
   licenseExpiryDate: string;
+  taxPercent?: number;
   playConfig: PlayStoreConfig;
   ownerUid: string;
   updatedAt?: Timestamp;
@@ -146,6 +151,29 @@ interface EmployeeDoc {
   id: string;
   name: string;
   passwordHash: string;
+  salary?: number;
+  ownerUid: string;
+}
+
+interface ExpenseDoc {
+  id: string;
+  category: string;
+  amount: number;
+  expenseDate: string;
+  note: string;
+  ownerUid: string;
+}
+
+interface HrEntryDoc {
+  id: string;
+  employeeName: string;
+  kind: HrEntryKind;
+  amount: number;
+  leaveDays: number;
+  fromDate: string;
+  toDate: string;
+  entryDate: string;
+  note: string;
   ownerUid: string;
 }
 
@@ -855,6 +883,44 @@ async function readAuditLogsDocs(providedHotelId?: string): Promise<AuditLogDoc[
   }
 }
 
+async function readExpensesDocs(providedHotelId?: string): Promise<ExpenseDoc[]> {
+  const hotelId = await requireActiveHotelId(providedHotelId);
+  const resolvedOwner = await resolveHotelOwnerUid(hotelId);
+  const path = `hotels/${hotelId}/expenses`;
+  try {
+    const q = query(
+      hotelColRef(hotelId, 'expenses'),
+      where('ownerUid', '==', resolvedOwner),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => d.data() as ExpenseDoc);
+    list.sort((a, b) => (b.expenseDate || '').localeCompare(a.expenseDate || ''));
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+async function readHrEntriesDocs(providedHotelId?: string): Promise<HrEntryDoc[]> {
+  const hotelId = await requireActiveHotelId(providedHotelId);
+  const resolvedOwner = await resolveHotelOwnerUid(hotelId);
+  const path = `hotels/${hotelId}/hr_entries`;
+  try {
+    const q = query(
+      hotelColRef(hotelId, 'hr_entries'),
+      where('ownerUid', '==', resolvedOwner),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => d.data() as HrEntryDoc);
+    list.sort((a, b) => (b.entryDate || '').localeCompare(a.entryDate || ''));
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
 function parseTrackingToken(token: string): { actorName: string; details: string; timestampDisplay: string } {
   const trimmed = String(token || '').trim();
   const tsMatch = trimmed.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/);
@@ -1028,10 +1094,13 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
 
   cachedHotelId = hotelId;
   cachedOwnerUid = pub.ownerUid;
-  const [empDocs, roomDocs, archiveDocs] = await Promise.all([
+  const isAdmin = sess.role === 'ADMIN';
+  const [empDocs, roomDocs, archiveDocs, expenseDocs, hrDocs] = await Promise.all([
     readEmployeesDocs(hotelId),
     readRoomsDocs(hotelId),
     readArchiveDocs(hotelId),
+    isAdmin ? readExpensesDocs(hotelId) : Promise.resolve([] as ExpenseDoc[]),
+    isAdmin ? readHrEntriesDocs(hotelId) : Promise.resolve([] as HrEntryDoc[]),
   ]);
 
   const lic = checkLicenseEffective(pub, priv);
@@ -1103,6 +1172,26 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     })
   );
 
+  const expenses: ExpenseRecord[] = expenseDocs.map((x) => ({
+    id: x.id,
+    category: x.category,
+    amount: Number(x.amount || 0),
+    expenseDate: x.expenseDate,
+    note: x.note || '',
+  }));
+
+  const hrEntries: HrEntry[] = hrDocs.map((h) => ({
+    id: h.id,
+    employeeName: h.employeeName,
+    kind: h.kind,
+    amount: Number(h.amount || 0),
+    leaveDays: Number(h.leaveDays || 0),
+    fromDate: h.fromDate || '',
+    toDate: h.toDate || '',
+    entryDate: h.entryDate,
+    note: h.note || '',
+  }));
+
   return {
     isSetup: true,
     hotelId,
@@ -1111,11 +1200,22 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     licenseExpiryDate: priv?.licenseExpiryDate || '',
     ...brand,
     carouselTexts: syncedPub.carouselTexts || [],
-    employees: empDocs.map((e) => ({ name: e.name })),
+    employees: empDocs.map((e) => ({
+      id: e.id,
+      name: e.name,
+      salary: Number(e.salary || 0),
+    })),
     rooms: resolvedRooms,
     knownGuests: collectKnownGuests(roomDocs, archiveDocs),
     appWebUrl: buildHotelWebUrl(hotelId),
-    ...(sess.role === 'ADMIN' ? { playConfig: priv.playConfig } : {}),
+    ...(isAdmin
+      ? {
+          playConfig: priv.playConfig,
+          taxPercent: Math.max(0, Math.min(100, Number(priv.taxPercent || 0))),
+          expenses,
+          hrEntries,
+        }
+      : {}),
   };
 }
 
@@ -1818,6 +1918,7 @@ export const firestoreApi = {
         id: empId,
         name,
         passwordHash,
+        salary: 0,
         ownerUid: pub.ownerUid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1831,6 +1932,173 @@ export const firestoreApi = {
       handleFirestoreError(err, OperationType.WRITE, `hotels/${hotelId}/employees/${empId}`);
     }
 
+    return buildFullAppState(sess);
+  },
+
+  async updateEmployeeSalary(nameOrId: string, salaryRaw: number | string): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const key = cleanText(nameOrId, 128);
+    const emps = await readEmployeesDocs(hotelId);
+    const target = emps.find((e) => e.id === key || e.name === key);
+    if (!target) throw new Error('تعذر العثور على سجل الموظف المطلوب تعديله.');
+
+    const salary = Math.max(0, Math.min(1000000000, Math.round(cleanNum(salaryRaw))));
+    try {
+      await updateDoc(hotelSubDocRef(hotelId, 'employees', target.id), {
+        salary,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `hotels/${hotelId}/employees/${target.id}`);
+    }
+
+    return buildFullAppState(sess);
+  },
+
+  async addExpense(payload: {
+    category: string;
+    amount: number | string;
+    expenseDate?: string;
+    note?: string;
+  }): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const category = cleanText(payload.category, 100);
+    if (!category) throw new Error('أدخل فئة المصروف.');
+    const amount = Math.round(cleanNum(payload.amount));
+    if (amount <= 0 || amount > 1000000000) {
+      throw new Error('أدخل مبلغ مصروف صحيح أكبر من صفر.');
+    }
+    const expenseDate = cleanDate(payload.expenseDate) || getIsoDateDaysFromNow(0);
+    const note = cleanText(payload.note, 400);
+
+    const ownerUid = await resolveHotelOwnerUid(hotelId);
+    const expenseId = generateSafeId('exp');
+    const path = `hotels/${hotelId}/expenses/${expenseId}`;
+    try {
+      await setDoc(hotelSubDocRef(hotelId, 'expenses', expenseId), {
+        id: expenseId,
+        category,
+        amount,
+        expenseDate,
+        note,
+        ownerUid,
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+
+    return buildFullAppState(sess);
+  },
+
+  async deleteExpense(expenseIdRaw: string): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const expenseId = String(expenseIdRaw || '').trim();
+    if (!isValidTenantId(expenseId)) throw new Error('معرّف المصروف غير صالح.');
+    const path = `hotels/${hotelId}/expenses/${expenseId}`;
+    try {
+      await deleteDoc(hotelSubDocRef(hotelId, 'expenses', expenseId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+    return buildFullAppState(sess);
+  },
+
+  async addHrEntry(payload: {
+    employeeName: string;
+    kind: HrEntryKind;
+    amount?: number | string;
+    leaveDays?: number | string;
+    fromDate?: string;
+    toDate?: string;
+    entryDate?: string;
+    note?: string;
+  }): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const employeeName = cleanText(payload.employeeName, 60);
+    if (!employeeName) throw new Error('يرجى اختيار الموظف.');
+    const kind: HrEntryKind = payload.kind === 'leave' ? 'leave' : 'advance';
+    const note = cleanText(payload.note, 400);
+    const today = getIsoDateDaysFromNow(0);
+
+    let amount = 0;
+    let leaveDays = 0;
+    let fromDate = '';
+    let toDate = '';
+    let entryDate = cleanDate(payload.entryDate) || today;
+
+    if (kind === 'advance') {
+      amount = Math.round(cleanNum(payload.amount));
+      if (amount <= 0 || amount > 1000000000) {
+        throw new Error('أدخل مبلغ السلفة أكبر من صفر.');
+      }
+    } else {
+      fromDate = cleanDate(payload.fromDate) || entryDate;
+      toDate = cleanDate(payload.toDate) || fromDate;
+      if (toDate < fromDate) {
+        throw new Error('تاريخ نهاية الإجازة يجب أن يكون مساوياً أو بعد تاريخ البداية.');
+      }
+      const spanDays = calcNightsBetweenDates(fromDate, toDate) + 1;
+      const providedDays = Math.round(cleanNum(payload.leaveDays));
+      leaveDays = Math.max(1, Math.min(366, providedDays > 0 ? providedDays : spanDays));
+      entryDate = fromDate;
+    }
+
+    const ownerUid = await resolveHotelOwnerUid(hotelId);
+    const entryId = generateSafeId('hr');
+    const path = `hotels/${hotelId}/hr_entries/${entryId}`;
+    try {
+      await setDoc(hotelSubDocRef(hotelId, 'hr_entries', entryId), {
+        id: entryId,
+        employeeName,
+        kind,
+        amount,
+        leaveDays,
+        fromDate,
+        toDate,
+        entryDate,
+        note,
+        ownerUid,
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+
+    return buildFullAppState(sess);
+  },
+
+  async deleteHrEntry(entryIdRaw: string): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const entryId = String(entryIdRaw || '').trim();
+    if (!isValidTenantId(entryId)) throw new Error('معرّف السجل غير صالح.');
+    const path = `hotels/${hotelId}/hr_entries/${entryId}`;
+    try {
+      await deleteDoc(hotelSubDocRef(hotelId, 'hr_entries', entryId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+    return buildFullAppState(sess);
+  },
+
+  async updateTaxPercent(taxRaw: number | string): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const taxPercent = Math.max(0, Math.min(100, Math.round(cleanNum(taxRaw) * 100) / 100));
+    const path = `hotels/${hotelId}/config/private`;
+    try {
+      await updateDoc(hotelPrivateRef(hotelId), {
+        taxPercent,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
     return buildFullAppState(sess);
   },
 
@@ -2913,12 +3181,40 @@ export const firestoreApi = {
     const toStr = cleanDate(toRaw);
     if (!fromStr || !toStr) throw new Error('صيغة التاريخ غير صالحة.');
 
-    const [roomDocs, archiveDocs] = await Promise.all([readRoomsDocs(), readArchiveDocs(undefined, true)]);
+    const [priv, roomDocs, archiveDocs, employeeDocs, expenseDocs, hrDocs] = await Promise.all([
+      readHotelPrivateDoc(),
+      readRoomsDocs(),
+      readArchiveDocs(undefined, true),
+      readEmployeesDocs(),
+      readExpensesDocs(),
+      readHrEntriesDocs(),
+    ]);
 
     const stats: Record<string, { room: string; count: number; totalAmount: number }> = {};
     for (const r of roomDocs) {
       if (r.number && !stats[r.number]) {
         stats[r.number] = { room: r.number, count: 0, totalAmount: 0 };
+      }
+    }
+
+    const empSalaryMap: Record<string, number> = {};
+    const empAdvancesMap: Record<string, number> = {};
+    const empLeavesMap: Record<string, number> = {};
+    const empStats: Record<
+      string,
+      { name: string; count: number; totalAmount: number; byPayment: Record<string, number> }
+    > = {};
+
+    let totalSalaries = 0;
+    for (const emp of employeeDocs) {
+      const n = String(emp.name || '').trim();
+      const sal = Math.max(0, Number(emp.salary || 0));
+      if (n) {
+        empSalaryMap[n] = sal;
+        totalSalaries += sal;
+        if (!empStats[n]) {
+          empStats[n] = { name: n, count: 0, totalAmount: 0, byPayment: {} };
+        }
       }
     }
 
@@ -2945,11 +3241,30 @@ export const firestoreApi = {
       grandTotalCount += 1;
       grandTotalAmount += amount;
 
+      const pmKey = entry.companyName
+        ? 'كروب / شركة'
+        : cleanPayMethod(entry.paymentMethod, 'نقدي');
       if (amount > 0) {
-        const pmKey = entry.companyName
-          ? 'كروب / شركة'
-          : cleanPayMethod(entry.paymentMethod, 'نقدي');
         paymentSummary[pmKey] = (paymentSummary[pmKey] || 0) + amount;
+      }
+
+      const rawActor = entry.checkedOutBy
+        ? parseTrackingToken(entry.checkedOutBy).actorName
+        : '';
+      const lastStep = entry.lastModifiedBy
+        ? entry.lastModifiedBy.split('➔').map((s) => s.trim()).filter(Boolean).pop() || ''
+        : '';
+      const fallbackActor = lastStep ? parseTrackingToken(lastStep).actorName : '';
+      const actorName = (rawActor && rawActor !== 'النظام' ? rawActor : fallbackActor) || 'Admin';
+
+      if (!empStats[actorName]) {
+        empStats[actorName] = { name: actorName, count: 0, totalAmount: 0, byPayment: {} };
+      }
+      empStats[actorName].count += 1;
+      empStats[actorName].totalAmount += amount;
+      if (amount > 0) {
+        empStats[actorName].byPayment[pmKey] =
+          (empStats[actorName].byPayment[pmKey] || 0) + amount;
       }
     }
 
@@ -2974,17 +3289,100 @@ export const firestoreApi = {
       }
     }
 
+    // Period Expenses
+    const filteredExpenses: ExpenseRecord[] = [];
+    const expCatMap: Record<string, ExpenseCategorySummary> = {};
+    let totalExpenses = 0;
+    for (const x of expenseDocs) {
+      if (!x.expenseDate || x.expenseDate < fromStr || x.expenseDate > toStr) continue;
+      const amt = Math.max(0, Number(x.amount || 0));
+      filteredExpenses.push({
+        id: x.id,
+        category: x.category,
+        amount: amt,
+        expenseDate: x.expenseDate,
+        note: x.note || '',
+      });
+      totalExpenses += amt;
+      if (!expCatMap[x.category]) {
+        expCatMap[x.category] = { category: x.category, totalAmount: 0, count: 0 };
+      }
+      expCatMap[x.category].totalAmount += amt;
+      expCatMap[x.category].count += 1;
+    }
+    const expensesByCategory = Object.values(expCatMap).sort(
+      (a, b) => b.totalAmount - a.totalAmount
+    );
+
+    // Period HR Advances & Leaves
+    const hrAdvances: HrEntry[] = [];
+    const hrLeaves: HrEntry[] = [];
+    let totalAdvances = 0;
+    for (const h of hrDocs) {
+      const entryDate = h.entryDate || h.fromDate || '';
+      if (!entryDate || entryDate < fromStr || entryDate > toStr) continue;
+      const item: HrEntry = {
+        id: h.id,
+        employeeName: h.employeeName,
+        kind: h.kind,
+        amount: Number(h.amount || 0),
+        leaveDays: Number(h.leaveDays || 0),
+        fromDate: h.fromDate || '',
+        toDate: h.toDate || '',
+        entryDate,
+        note: h.note || '',
+      };
+      if (h.kind === 'advance') {
+        hrAdvances.push(item);
+        totalAdvances += item.amount;
+        empAdvancesMap[h.employeeName] = (empAdvancesMap[h.employeeName] || 0) + item.amount;
+      } else {
+        hrLeaves.push(item);
+        empLeavesMap[h.employeeName] = (empLeavesMap[h.employeeName] || 0) + item.leaveDays;
+      }
+    }
+
+    const taxPercent = Math.max(0, Math.min(100, Number(priv.taxPercent || 0)));
+    const profitBeforeTax = grandTotalAmount - totalExpenses - totalSalaries - totalAdvances;
+    const taxAmount = profitBeforeTax > 0 ? Math.round((profitBeforeTax * taxPercent) / 100) : 0;
+    const netProfit = profitBeforeTax - taxAmount;
+
     const rooms = Object.values(stats).sort((a, b) =>
       a.room.localeCompare(b.room, undefined, { numeric: true })
     );
 
+    const employees = Object.values(empStats)
+      .map((e) => ({
+        ...e,
+        salary: empSalaryMap[e.name] ?? 0,
+        advancesTotal: empAdvancesMap[e.name] ?? 0,
+        leaveDaysTotal: empLeavesMap[e.name] ?? 0,
+      }))
+      .sort((a, b) => {
+        if (b.totalAmount !== a.totalAmount) return b.totalAmount - a.totalAmount;
+        if (b.count !== a.count) return b.count - a.count;
+        return a.name.localeCompare(b.name);
+      });
+
     return {
       rooms,
+      employees,
       grandTotalCount,
       grandTotalAmount,
       paymentSummary,
       activeAdvanceSummary,
       activeAdvanceTotal,
+      expenses: filteredExpenses,
+      expensesByCategory,
+      totalExpenses,
+      hrAdvances,
+      hrLeaves,
+      totalAdvances,
+      totalSalaries,
+      taxPercent,
+      profitBeforeTax,
+      taxAmount,
+      netProfit,
     };
   },
 
