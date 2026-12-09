@@ -929,7 +929,7 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </div>
 
                 {isCompanyLocked && (
-                  <div className="md:col-span-2">
+                  <div>
                     <label className="block text-xs font-bold mb-1 text-[var(--theme-accent-primary)]">
                       {t.rmGroupPersonPriceLabel}
                     </label>
@@ -962,69 +962,71 @@ export const RoomDetailModal: React.FC<Props> = ({
                 </div>
 
                 {!isCompanyLocked && (
-                  <div>
-                    <label className="block text-xs font-bold mb-1">
-                      {t.rmDiscountLabel} ({t.currencyIqd})
-                    </label>
-                    <div className="relative">
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold mb-1">
+                        {t.rmDiscountLabel} ({t.currencyIqd})
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          disabled={isBlocked}
+                          value={discountInput}
+                          onChange={(e) => handleDiscountInputChange(e.target.value)}
+                          placeholder="0"
+                          className="hotel-input w-full ps-3.5 pe-12 py-2.5 tabular-nums disabled:opacity-50"
+                        />
+                        <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-[var(--theme-text-muted)]">
+                          {t.currencyIqd}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold mb-1 text-emerald-600 dark:text-emerald-400">
+                        {t.rmPaidLabel}
+                      </label>
                       <input
                         type="text"
                         inputMode="numeric"
                         disabled={isBlocked}
-                        value={discountInput}
-                        onChange={(e) => handleDiscountInputChange(e.target.value)}
+                        value={paidAmount}
+                        onChange={(e) => handlePaidChange(e.target.value)}
                         placeholder="0"
-                        className="hotel-input w-full ps-3.5 pe-12 py-2.5 tabular-nums disabled:opacity-50"
+                        className="hotel-input w-full px-3.5 py-2.5 border-emerald-500 tabular-nums disabled:opacity-50"
                       />
-                      <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-[var(--theme-text-muted)]">
-                        {t.currencyIqd}
-                      </span>
                     </div>
-                  </div>
+
+                    <div>
+                      <label className="block text-xs font-bold mb-1 text-rose-600 dark:text-rose-400">
+                        {t.rmRemainingLabel}
+                      </label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={pricing.remainingAmount}
+                        className="hotel-input w-full px-3.5 py-2.5 border-rose-500 font-bold tabular-nums"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold mb-1">{t.rmPaymentMethodLabel}</label>
+                      <select
+                        disabled={isBlocked}
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                        className="hotel-select w-full px-3.5 py-2.5 border-emerald-500 disabled:opacity-50"
+                      >
+                        {PAY_OPTIONS.map((p) => (
+                          <option key={p} value={p}>
+                            {trPayment(p)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
                 )}
-
-                <div>
-                  <label className="block text-xs font-bold mb-1 text-emerald-600 dark:text-emerald-400">
-                    {t.rmPaidLabel}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    disabled={isCompanyLocked || isBlocked}
-                    value={paidAmount}
-                    onChange={(e) => handlePaidChange(e.target.value)}
-                    placeholder="0"
-                    className="hotel-input w-full px-3.5 py-2.5 border-emerald-500 tabular-nums disabled:opacity-50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold mb-1 text-rose-600 dark:text-rose-400">
-                    {t.rmRemainingLabel}
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={isCompanyLocked ? 0 : pricing.remainingAmount}
-                    className="hotel-input w-full px-3.5 py-2.5 border-rose-500 font-bold tabular-nums"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-bold mb-1">{t.rmPaymentMethodLabel}</label>
-                  <select
-                    disabled={isCompanyLocked || isBlocked}
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="hotel-select w-full px-3.5 py-2.5 border-emerald-500 disabled:opacity-50"
-                  >
-                    {PAY_OPTIONS.map((p) => (
-                      <option key={p} value={p}>
-                        {trPayment(p)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
                 <div className="md:col-span-2 hotel-subtle-box p-3">
                   <div className="flex justify-between items-center flex-wrap gap-2">

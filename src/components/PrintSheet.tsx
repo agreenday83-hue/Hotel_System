@@ -369,31 +369,19 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
             {payload.rooms.map((rm) => (
               <div
                 key={`${rm.number}-${rm.guestName}`}
-                className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 break-inside-avoid text-xs space-y-1"
+                className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 break-inside-avoid text-xs space-y-1.5"
               >
-                <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                  <span>
-                    {t.publicRoomUnit} {rm.number}
-                  </span>
-                  <span>{rm.type ? trType(rm.type) : ''}</span>
+                <div className="font-bold border-b border-slate-300 pb-1">
+                  {t.publicRoomUnit} {rm.number}
                 </div>
                 <div>
                   <strong>{t.printGuestCol}</strong> {rm.guestName || '-'}
                 </div>
-                <div>
-                  <strong>{t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
-                  <strong>{t.printNightsCol}</strong> {rm.nights}
+                <div className="tabular-nums">
+                  <strong>{t.printGuestsCol}</strong> {rm.guestsCount}
                 </div>
-                <div className="text-slate-600">
-                  {rm.fromDate || '-'} {t.printToWord} {rm.toDate || '-'}
-                </div>
-                {rm.personPrice ? (
-                  <div className="text-[11px] text-slate-700">
-                    {t.printPersonRateLine} {rm.personPrice.toLocaleString()} {t.currencyIqd}
-                  </div>
-                ) : null}
                 <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                  {t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
+                  {t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {t.currencyIqd}
                 </div>
               </div>
             ))}

@@ -575,6 +575,34 @@ export default function App() {
     });
   }, [rooms, searchQuery, statusFilter, companyFilter, roomTypeFilter, todayIso]);
 
+  const handleSelectStatusFilter = useCallback((nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    setSearchQuery('');
+    setCompanyFilter('ALL');
+    setRoomTypeFilter('ALL');
+  }, []);
+
+  const handleSearchQueryChange = useCallback((nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    setStatusFilter('ALL');
+    setCompanyFilter('ALL');
+    setRoomTypeFilter('ALL');
+  }, []);
+
+  const handleSelectCompanyFilter = useCallback((nextCompany: string) => {
+    setCompanyFilter(nextCompany);
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setRoomTypeFilter('ALL');
+  }, []);
+
+  const handleSelectRoomTypeFilter = useCallback((nextRoomType: string) => {
+    setRoomTypeFilter(nextRoomType);
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setCompanyFilter('ALL');
+  }, []);
+
   const activeHotelName = appState?.hotelName || publicState?.hotelName || t.defaultHotelName;
   const showDevCorner = view === 'login' || view === 'expired' || view === 'admin';
   const showMobileBottomNav = Boolean(currentUser && (view === 'dashboard' || view === 'admin'));
@@ -1016,7 +1044,7 @@ export default function App() {
                     <div className="status-grid-2x2">
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('ALL')}
+                        onClick={() => handleSelectStatusFilter('ALL')}
                         className={`btn-grad-primary filter-pill-btn ${
                           statusFilter === 'ALL' ? 'active-filter' : ''
                         }`}
@@ -1026,7 +1054,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('AVAILABLE')}
+                        onClick={() => handleSelectStatusFilter('AVAILABLE')}
                         className={`btn-grad-success filter-pill-btn ${
                           statusFilter === 'AVAILABLE' ? 'active-filter' : ''
                         }`}
@@ -1036,7 +1064,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('OCCUPIED')}
+                        onClick={() => handleSelectStatusFilter('OCCUPIED')}
                         className={`btn-grad-danger filter-pill-btn ${
                           statusFilter === 'OCCUPIED' ? 'active-filter' : ''
                         }`}
@@ -1046,7 +1074,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('RESERVED')}
+                        onClick={() => handleSelectStatusFilter('RESERVED')}
                         className={`btn-grad-warning filter-pill-btn ${
                           statusFilter === 'RESERVED' ? 'active-filter' : ''
                         }`}
@@ -1056,7 +1084,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('CLEANING')}
+                        onClick={() => handleSelectStatusFilter('CLEANING')}
                         className={`btn-cleaning-pill filter-pill-btn ${
                           statusFilter === 'CLEANING' ? 'active-filter' : ''
                         }`}
@@ -1066,7 +1094,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('MAINTENANCE')}
+                        onClick={() => handleSelectStatusFilter('MAINTENANCE')}
                         className={`btn-maintenance-pill filter-pill-btn ${
                           statusFilter === 'MAINTENANCE' ? 'active-filter' : ''
                         }`}
@@ -1076,7 +1104,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatusFilter('DUE_CHECKOUT')}
+                        onClick={() => handleSelectStatusFilter('DUE_CHECKOUT')}
                         className={`span-full-col btn-due-checkout-pill filter-pill-btn ${
                           stats.overdueCount > 0 ? 'has-due' : ''
                         } ${statusFilter === 'DUE_CHECKOUT' ? 'active-filter' : ''}`}
@@ -1185,17 +1213,14 @@ export default function App() {
                     <input
                       type="text"
                       value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        if (e.target.value.trim()) setStatusFilter('ALL');
-                      }}
+                      onChange={(e) => handleSearchQueryChange(e.target.value)}
                       placeholder={t.dashSearchPh}
                       className="hotel-input w-full ps-3.5 pe-9 py-2.5 text-sm"
                     />
                     {searchQuery && (
                       <button
                         type="button"
-                        onClick={() => setSearchQuery('')}
+                        onClick={() => handleSearchQueryChange('')}
                         aria-label={t.dashClearSearchAria}
                         className="absolute end-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center justify-center cursor-pointer"
                       >
@@ -1207,7 +1232,7 @@ export default function App() {
                   <div className="md:col-span-4">
                     <select
                       value={companyFilter}
-                      onChange={(e) => setCompanyFilter(e.target.value)}
+                      onChange={(e) => handleSelectCompanyFilter(e.target.value)}
                       className="hotel-select w-full px-3 py-2.5 text-xs font-bold"
                     >
                       <option value="ALL">{t.dashAllCompanies}</option>
@@ -1222,7 +1247,7 @@ export default function App() {
                   <div className="md:col-span-3">
                     <select
                       value={roomTypeFilter}
-                      onChange={(e) => setRoomTypeFilter(e.target.value)}
+                      onChange={(e) => handleSelectRoomTypeFilter(e.target.value)}
                       className="hotel-select w-full px-3 py-2.5 text-xs font-bold"
                     >
                       <option value="ALL">{t.dashAllRoomTypes}</option>

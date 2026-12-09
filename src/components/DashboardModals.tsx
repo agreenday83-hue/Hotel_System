@@ -1006,26 +1006,19 @@ export const CompanyGroupReportModal: React.FC<{
             {mapped.map((rm) => (
               <div
                 key={rm.number}
-                className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1"
+                className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1.5"
               >
-                <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                  <span>
-                    {docI18n.t.publicRoomUnit} {rm.number}
-                  </span>
-                  <span>{docI18n.trType(rm.type)}</span>
+                <div className="font-bold border-b border-slate-300 pb-1">
+                  {docI18n.t.publicRoomUnit} {rm.number}
                 </div>
                 <div>
                   <strong>{docI18n.t.printGuestCol}</strong> {rm.guestName || '-'}
                 </div>
-                <div>
-                  <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
-                  <strong>{docI18n.t.printNightsCol}</strong> {rm.nights}
-                </div>
-                <div className="text-slate-600">
-                  {rm.fromDate || '-'} {docI18n.t.printToWord} {rm.toDate || '-'}
+                <div className="tabular-nums">
+                  <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount}
                 </div>
                 <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
-                  {docI18n.t.printRoomTotalLine} {rm.roomTotal.toLocaleString()} {docI18n.t.currencyIqd}
+                  {docI18n.t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {docI18n.t.currencyIqd}
                 </div>
               </div>
             ))}
@@ -1317,23 +1310,16 @@ export const ArchivedGroupsModal: React.FC<{
               {captureData.rooms.map((rm) => (
                 <div
                   key={`${rm.number}-${rm.guestName}`}
-                  className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1"
+                  className="border border-slate-800 bg-slate-50 rounded-lg p-2.5 text-xs space-y-1.5"
                 >
-                  <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
-                    <span>
-                      {docI18n.t.publicRoomUnit} {rm.number}
-                    </span>
-                    <span>{docI18n.trType(rm.type)}</span>
+                  <div className="font-bold border-b border-slate-300 pb-1">
+                    {docI18n.t.publicRoomUnit} {rm.number}
                   </div>
                   <div>
-                    <strong>{docI18n.t.printGuestCol}</strong> {rm.guestName}
+                    <strong>{docI18n.t.printGuestCol}</strong> {rm.guestName || '-'}
                   </div>
-                  <div>
-                    <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount} ·{' '}
-                    <strong>{docI18n.t.printNightsCol}</strong> {rm.nights}
-                  </div>
-                  <div className="text-slate-600">
-                    {rm.fromDate} {docI18n.t.printToWord} {rm.toDate}
+                  <div className="tabular-nums">
+                    <strong>{docI18n.t.printGuestsCol}</strong> {rm.guestsCount}
                   </div>
                   <div className="font-extrabold text-emerald-800 border-t border-slate-300 pt-1 tabular-nums">
                     {docI18n.t.archRoomTotalShort} {rm.roomTotal.toLocaleString()} {docI18n.t.currencyIqd}
