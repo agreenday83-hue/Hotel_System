@@ -569,18 +569,35 @@ export const AlertModal: React.FC<{
 
 export const SystemFooter: React.FC<{
   brand?: Partial<HotelBrandInfo> | null;
-}> = ({ brand }) => (
-  <footer className="text-center py-4 mt-4 border-t border-[var(--theme-border-soft)] text-[var(--theme-text-muted)] text-xs">
-    <div className="mb-1 flex items-center justify-center gap-2">
-      <ProgramIconImg
-        brand={brand}
-        className="program-footer-icon w-[30px] h-[30px]"
-      />
-    </div>
-    <span className="text-[var(--theme-text-muted)] font-mono-nums font-bold">
-      {PROGRAM_SUPPORT_PHONE_DISPLAY}
-    </span>
-  </footer>
-);
+  onSecretTrigger?: () => void;
+}> = ({ brand, onSecretTrigger }) => {
+  const tapTimestampsRef = React.useRef<number[]>([]);
+
+  const handleIconTap = () => {
+    if (!onSecretTrigger) return;
+    const now = Date.now();
+    const recent = tapTimestampsRef.current.filter((ts) => now - ts < 2200);
+    recent.push(now);
+    tapTimestampsRef.current = recent;
+    if (recent.length >= 5) {
+      tapTimestampsRef.current = [];
+      onSecretTrigger();
+    }
+  };
+
+  return (
+    <footer className="text-center py-4 mt-4 border-t border-[var(--theme-border-soft)] text-[var(--theme-text-muted)] text-xs">
+      <div className="mb-1 flex items-center justify-center gap-2" onClick={handleIconTap}>
+        <ProgramIconImg
+          brand={brand}
+          className="program-footer-icon w-[30px] h-[30px]"
+        />
+      </div>
+      <span className="text-[var(--theme-text-muted)] font-mono-nums font-bold">
+        {PROGRAM_SUPPORT_PHONE_DISPLAY}
+      </span>
+    </footer>
+  );
+};
 
 export { X, getEffectiveLogoSrc };

@@ -52,6 +52,11 @@ service cloud.firestore {
       );
     }
 
+    function isSystemDeveloper() {
+      return isEmailVerified() &&
+        request.auth.token.email in ['agreenday83@gmail.com', 'dimanjameel84@gmail.com'];
+    }
+
     function isValidStringList(arr, maxLen, maxItemLen) {
       return arr is list &&
         arr.size() <= maxLen &&
@@ -374,7 +379,8 @@ service cloud.firestore {
     match /hotels/{hotelId} {
       allow get: if isValidId(hotelId) && isEmailVerified() && (
         hotelId == request.auth.uid ||
-        isHotelStaff(hotelId)
+        isHotelStaff(hotelId) ||
+        isSystemDeveloper()
       );
       allow list: if false;
       allow create: if isValidId(hotelId) &&
@@ -425,7 +431,7 @@ service cloud.firestore {
       match /config/{docId} {
         allow get: if isValidId(hotelId) && (
           (docId == 'public') ||
-          (docId == 'private' && isHotelStaff(hotelId))
+          (docId == 'private' && (isHotelStaff(hotelId) || isSystemDeveloper()))
         );
         allow list: if false;
         allow create: if isValidId(hotelId) &&
@@ -435,6 +441,8 @@ service cloud.firestore {
             docId == 'public' &&
             isValidHotelPublic(incoming()) &&
             incoming().ownerUid == request.auth.uid &&
+            incoming().isExpired == false &&
+            incoming().isActivated == true &&
             incoming().updatedAt == request.time &&
             !exists(hotelConfigPath(hotelId, 'public')) &&
             existsAfter(hotelRootPath(hotelId)) &&
@@ -443,37 +451,60 @@ service cloud.firestore {
             docId == 'private' &&
             isValidHotelPrivate(incoming()) &&
             incoming().ownerUid == request.auth.uid &&
+            incoming().licenseActive == true &&
             incoming().updatedAt == request.time &&
             !exists(hotelConfigPath(hotelId, 'private')) &&
             existsAfter(hotelRootPath(hotelId)) &&
             getAfter(hotelRootPath(hotelId)).data.ownerUid == request.auth.uid
           )
         );
-        allow update: if isValidId(hotelId) &&
-          isHotelOwner(hotelId) && (
+        allow update: if isValidId(hotelId) && (
           (
             docId == 'public' &&
             isValidHotelPublic(incoming()) &&
             incoming().ownerUid == existing().ownerUid &&
             incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
-            incoming().updatedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'isSetup', 'isExpired', 'isActivated', 'expiryMessage',
-              'hotelName', 'hotelPhone', 'hotelPhone1', 'hotelPhone2', 'hotelPhone3',
-              'hotelAddress', 'hotelEmail', 'hotelMapUrl', 'hotelLogo',
-              'hotelBarcode', 'hotelLocationQr', 'carouselTexts', 'carouselImages',
-              'employeeNames', 'nextRowCounter', 'updatedAt'
-            ])
+            incoming().updatedAt == request.time && (
+              (
+                isHotelOwner(hotelId) && (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'hotelName', 'hotelPhone', 'hotelPhone1', 'hotelPhone2', 'hotelPhone3',
+                    'hotelAddress', 'hotelEmail', 'hotelMapUrl', 'hotelLogo',
+                    'hotelBarcode', 'hotelLocationQr', 'carouselTexts', 'carouselImages',
+                    'employeeNames', 'nextRowCounter', 'updatedAt'
+                  ]) || (
+                    incoming().diff(existing()).affectedKeys().hasOnly([
+                      'isExpired', 'isActivated', 'expiryMessage', 'updatedAt'
+                    ]) &&
+                    incoming().isExpired == true &&
+                    incoming().isActivated == false
+                  )
+                )
+              ) || (
+                isSystemDeveloper() &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'isExpired', 'isActivated', 'expiryMessage', 'updatedAt'
+                ])
+              )
+            )
           ) || (
             docId == 'private' &&
             isValidHotelPrivate(incoming()) &&
             incoming().ownerUid == existing().ownerUid &&
             incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
-            incoming().updatedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'adminPasswordHash', 'devPasswordHash', 'licenseActive',
-              'licenseExpiryDate', 'playConfig', 'updatedAt'
-            ])
+            incoming().updatedAt == request.time && (
+              (
+                isHotelOwner(hotelId) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'adminPasswordHash', 'playConfig', 'updatedAt'
+                ])
+              ) || (
+                isSystemDeveloper() &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'licenseActive', 'licenseExpiryDate', 'playConfig', 'updatedAt'
+                ])
+              )
+            )
           )
         );
         allow delete: if false;

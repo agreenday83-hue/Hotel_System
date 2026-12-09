@@ -9,6 +9,7 @@ import {
   resetActiveHotelSelection,
   setActiveSessionToken,
   setFirestoreSessionExpiredHandler,
+  switchDeveloperGoogleAccount,
   switchGoogleAccount,
 } from './firestoreHotel';
 
@@ -33,6 +34,7 @@ export const authHelpers = {
   getCurrentGoogleAuthStatus,
   ensureGoogleSignedIn,
   switchGoogleAccount,
+  switchDeveloperGoogleAccount,
   resetActiveHotelSelection,
   isCurrentUserAuthorizedStaff,
   signOutGoogleAccount: firestoreApi.signOutGoogleAccount,

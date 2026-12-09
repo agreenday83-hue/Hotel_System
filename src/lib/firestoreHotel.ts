@@ -81,7 +81,12 @@ const ROOM_TYPES: RoomType[] = [
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 const TICKET_TTL_MS = 10 * 60 * 1000;
 const INITIAL_TRIAL_DAYS = 15;
-const MANDATORY_DEV_PASSWORD = 'mmrrmt83';
+const SYSTEM_DEVELOPER_EMAILS = ['agreenday83@gmail.com', 'dimanjameel84@gmail.com'] as const;
+
+function isSystemDeveloperEmail(email?: string | null): boolean {
+  const normalized = String(email || '').trim().toLowerCase();
+  return Boolean(normalized) && (SYSTEM_DEVELOPER_EMAILS as readonly string[]).includes(normalized);
+}
 
 function getIsoDateDaysFromNow(days: number): string {
   const d = new Date();
@@ -625,6 +630,19 @@ export async function switchGoogleAccount(): Promise<{
     email: user.email || '',
     displayName: user.displayName || user.email || '',
     authorized,
+  };
+}
+
+export async function switchDeveloperGoogleAccount(): Promise<{
+  uid: string;
+  email: string;
+  isDeveloper: boolean;
+}> {
+  const user = await signInWithGoogle();
+  return {
+    uid: user.uid,
+    email: user.email || '',
+    isDeveloper: Boolean(user.emailVerified && isSystemDeveloperEmail(user.email)),
   };
 }
 
@@ -1396,10 +1414,8 @@ export const firestoreApi = {
       throw new Error('يوجد فندق مهيّأ مسبقاً لهذا الحساب. لا يمكن إعادة التهيئة من الواجهة.');
     }
 
-    const [adminHash, devPasswordHash] = await Promise.all([
-      hashPin(adminPass),
-      hashPin(MANDATORY_DEV_PASSWORD),
-    ]);
+    const adminHash = await hashPin(adminPass);
+    const devPasswordHash = '';
     const trialExpiryDate = getIsoDateDaysFromNow(INITIAL_TRIAL_DAYS);
     const pkgCandidate = cleanText(payload.packageName, 120) || 'com.rtm.hotel';
     const pkg = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(pkgCandidate)
@@ -2988,18 +3004,12 @@ export const firestoreApi = {
 
   async saveDeveloperPlayConfig(payload: {
     config: PlayStoreConfig;
-    devPassword: string;
   }): Promise<{ playConfig: PlayStoreConfig; appState?: AppStateResponse }> {
-    await ensureGoogleSignedIn();
-    const hotelId = await requireActiveHotelId();
-    const priv = await readHotelPrivateDoc(hotelId);
-    const candidate = String(payload.devPassword || '').trim();
-    const ok = priv.devPasswordHash
-      ? await verifyPin(priv.devPasswordHash, candidate)
-      : candidate === MANDATORY_DEV_PASSWORD;
-    if (!ok) {
-      throw new Error('رمز المطور غير صحيح!');
+    const devUser = await ensureGoogleSignedIn();
+    if (!isSystemDeveloperEmail(devUser.email)) {
+      throw new Error('حساب Google الحالي غير مخوّل لتعديل إعدادات المطور.');
     }
+    const hotelId = await requireActiveHotelId();
 
     const playConfig = await persistPlayConfigDoc(
       payload.config,
@@ -3232,98 +3242,91 @@ export const firestoreApi = {
     };
   },
 
-  async getDevStatus(): Promise<{ configured: boolean; envControlled: boolean; googleSignedIn: boolean }> {
+  async getDevStatus(): Promise<{
+    configured: boolean;
+    envControlled: boolean;
+    googleSignedIn: boolean;
+    isDeveloper: boolean;
+    email: string;
+  }> {
     if (!isFirebaseConfigured) {
-      return { configured: true, envControlled: false, googleSignedIn: false };
+      return {
+        configured: true,
+        envControlled: true,
+        googleSignedIn: false,
+        isDeveloper: false,
+        email: '',
+      };
     }
     const user = await waitForAuthReady();
     if (!user) {
-      return { configured: true, envControlled: false, googleSignedIn: false };
+      return {
+        configured: true,
+        envControlled: true,
+        googleSignedIn: false,
+        isDeveloper: false,
+        email: '',
+      };
     }
     return {
       configured: true,
-      envControlled: false,
+      envControlled: true,
       googleSignedIn: true,
+      isDeveloper: Boolean(user.emailVerified && isSystemDeveloperEmail(user.email)),
+      email: user.email || '',
     };
   },
 
   async claimDevPassword(_password: string): Promise<{ success: boolean; message: string }> {
-    throw new Error('رمز المطور مثبّت من النظام ولا يمكن تغييره من الواجهة.');
+    throw new Error('تم إلغاء كلمة مرور المطور؛ يتم التحقق عبر حساب Google المصرّح به فقط.');
   },
 
-  async checkDeveloperAccess(devPass: string): Promise<{
+  async checkDeveloperAccess(): Promise<{
     success: boolean;
-    needsClaim?: boolean;
+    hotelId?: string;
+    hotelName?: string;
     expiryDate?: string;
     isActive?: boolean;
     playConfig?: PlayStoreConfig;
     message?: string;
   }> {
-    await ensureGoogleSignedIn();
+    const devUser = await ensureGoogleSignedIn();
+    if (!isSystemDeveloperEmail(devUser.email)) {
+      throw new Error('حساب Google الحالي غير مخوّل لتفعيل التراخيص.');
+    }
     const hotelId = await requireActiveHotelId();
     const [pub, priv] = await Promise.all([
       readHotelPublicDoc(hotelId),
       readHotelPrivateDoc(hotelId),
     ]);
-    const candidate = String(devPass || '').trim();
-    let ok = false;
-    if (priv.devPasswordHash) {
-      ok = await verifyPin(priv.devPasswordHash, candidate);
-    } else if (candidate === MANDATORY_DEV_PASSWORD) {
-      ok = true;
-      try {
-        await updateDoc(hotelPrivateRef(hotelId), {
-          devPasswordHash: await hashPin(MANDATORY_DEV_PASSWORD),
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!ok) {
-      throw new Error('رمز المطور غير صحيح!');
-    }
 
     const lic = pub
       ? checkLicenseEffective(pub, priv)
       : { expired: !priv.licenseActive, active: priv.licenseActive };
-    if (pub) {
-      await syncHotelPublicLicenseIfOwner(
-        hotelId,
-        auth.currentUser?.emailVerified ? auth.currentUser.uid : undefined,
-        pub,
-        lic
-      );
-    }
+
     return {
       success: true,
+      hotelId,
+      hotelName: pub?.hotelName || '',
       expiryDate: priv.licenseExpiryDate,
       isActive: lic.active,
       playConfig: priv.playConfig,
-      message: 'تم التحقق بنجاح. يمكنك تعديل فترة التشغيل.',
+      message: 'تم التحقق بحساب المطور بنجاح.',
     };
   },
 
   async setDeveloperExpiry(payload: {
     newExpiryDate: string;
-    devPassword: string;
     isActive: boolean;
   }): Promise<{ success: boolean; message: string }> {
-    await ensureGoogleSignedIn();
+    const devUser = await ensureGoogleSignedIn();
+    if (!isSystemDeveloperEmail(devUser.email)) {
+      throw new Error('حساب Google الحالي غير مخوّل لتفعيل التراخيص.');
+    }
     const hotelId = await requireActiveHotelId();
     const newExpiryDate = payload.newExpiryDate ? cleanDate(payload.newExpiryDate) : '';
     if (payload.newExpiryDate && !newExpiryDate) {
       throw new Error('صيغة التاريخ غير صالحة.');
-    }
-
-    const priv = await readHotelPrivateDoc(hotelId);
-    const candidate = String(payload.devPassword || '').trim();
-    const ok = priv.devPasswordHash
-      ? await verifyPin(priv.devPasswordHash, candidate)
-      : candidate === MANDATORY_DEV_PASSWORD;
-    if (!ok) {
-      throw new Error('رمز المطور غير صحيح!');
     }
 
     const isActive = payload.isActive !== false;

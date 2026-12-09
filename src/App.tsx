@@ -253,6 +253,14 @@ export default function App() {
     if (!didBootstrapRef.current) {
       didBootstrapRef.current = true;
       loadBootstrap();
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get('dev') === '1' || window.location.hash === '#dev') {
+          setShowDevModal(true);
+        }
+      } catch {
+        // ignore URL parse error
+      }
     }
   }, [loadBootstrap, showAlert]);
 
@@ -608,24 +616,11 @@ export default function App() {
   }, []);
 
   const activeHotelName = appState?.hotelName || publicState?.hotelName || t.defaultHotelName;
-  const showDevCorner = view === 'login' || view === 'expired' || view === 'admin';
   const showMobileBottomNav = Boolean(currentUser && (view === 'dashboard' || view === 'admin'));
 
   return (
     <>
       <div id="app-shell-root" className="min-h-screen flex flex-col">
-        {/* Floating Developer Corner Button (matching #devCornerBtn) */}
-        {showDevCorner && (
-          <button
-            type="button"
-            onClick={() => setShowDevModal(true)}
-            className="dev-btn-corner"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>{t.devCornerBtn}</span>
-          </button>
-        )}
-
         {/* Top Banner */}
         <header className="banner mb-4">
           <div className="max-w-7xl mx-auto px-4 flex justify-between items-center flex-wrap gap-3">
@@ -1049,13 +1044,6 @@ export default function App() {
                         {tf('expiredSendWhatsappBtn', { phone: PROGRAM_SUPPORT_PHONE_DISPLAY })}
                       </span>
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => setShowDevModal(true)}
-                      className="btn-grad-secondary w-full sm:w-auto px-5 py-2.5 text-sm min-h-[44px]"
-                    >
-                      {t.expiredActivateBtn}
-                    </button>
                   </div>
                 </div>
               </div>
@@ -1479,7 +1467,7 @@ export default function App() {
         </main>
 
         {/* System Footer (C2 Icon 30px + 009647701608277) */}
-        <SystemFooter brand={brand} />
+        <SystemFooter brand={brand} onSecretTrigger={() => setShowDevModal(true)} />
 
         {/* Mobile Bottom Navigation Bar */}
         {showMobileBottomNav && (
@@ -1610,9 +1598,10 @@ export default function App() {
           </>
         )}
 
-        {/* Developer License & Android Modal */}
+        {/* Developer License Modal (Plan B - Google-Verified Only) */}
         <DeveloperModal
           open={showDevModal}
+          hotelId={appState?.hotelId || publicState?.hotelId}
           hotelName={appState?.hotelName || publicState?.hotelName}
           onClose={() => setShowDevModal(false)}
           onLicenseUpdated={() => {
