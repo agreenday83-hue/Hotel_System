@@ -858,7 +858,7 @@ function checkLicenseEffective(
       return {
         expired: true,
         active: false,
-        message: 'انتهت صلاحية تفعيل النظام أو تم إيقافه. يرجى مراجعة المطور لتجديد الترخيص.',
+        message: 'انتهت صلاحية تفعيل النظام أو تم إيقافه. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.',
       };
     }
     if (priv.licenseExpiryDate) {
@@ -867,7 +867,7 @@ function checkLicenseEffective(
         return {
           expired: true,
           active: false,
-          message: 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.',
+          message: 'انتهت صلاحية تفعيل النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.',
         };
       }
     }
@@ -878,7 +878,9 @@ function checkLicenseEffective(
     return {
       expired: true,
       active: false,
-      message: pub.expiryMessage || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.',
+      message:
+        pub.expiryMessage ||
+        'انتهت صلاحية تفعيل النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.',
     };
   }
   return { expired: false, active: true };
@@ -895,7 +897,8 @@ async function syncHotelPublicLicenseIfOwner(
   const expectedExpired = lic.expired;
   const expectedActivated = !lic.expired;
   const expectedMsg = lic.expired
-    ? lic.message || 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.'
+    ? lic.message ||
+      'انتهت صلاحية تفعيل النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.'
     : '';
 
   const needsSync =
@@ -3341,7 +3344,7 @@ export const firestoreApi = {
         isExpired: isNowExpired,
         isActivated: !isNowExpired,
         expiryMessage: isNowExpired
-          ? 'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.'
+          ? 'انتهت صلاحية تفعيل النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.'
           : '',
         updatedAt: serverTimestamp(),
       });

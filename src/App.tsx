@@ -10,10 +10,12 @@ import {
   Bookmark,
   Briefcase,
   Clock,
+  Copy,
   DoorOpen,
   LayoutGrid,
   LogOut,
   Map as MapIcon,
+  MessageCircle,
   RotateCcw,
   Search,
   Settings,
@@ -49,11 +51,13 @@ import { getSavedLanguage, translateBackendMessage, TRANSLATIONS, useI18n } from
 import {
   computeStoredRoomPricing,
   extractFriendlyErrorMessage,
+  formatWhatsappPhone,
   generateQrPngDataUrl,
   getEffectiveLogoSrc,
   getLocalTodayIso,
   getRoomDueStatus,
   PROGRAM_ICON_URL,
+  PROGRAM_SUPPORT_PHONE_DISPLAY,
   SoundFX,
 } from './lib/utils';
 import type {
@@ -977,34 +981,86 @@ export default function App() {
           )}
 
           {/* License Expired View */}
-          {view === 'expired' && (
-            <div className="max-w-lg mx-auto px-4 pt-10">
-              <div className="card-custom p-8 text-center space-y-3">
-                <ShieldAlert className="w-11 h-11 text-rose-600 mx-auto" />
-                <h3 className="text-rose-600 font-extrabold text-xl">{t.expiredTitle}</h3>
-                <p className="text-sm text-[var(--theme-text-muted)]">
-                  {expiredMessage ? trError(expiredMessage) : t.expiredDefaultMsg}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => loadBootstrap()}
-                    className="btn-grad-primary px-5 py-2.5 text-sm"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>{t.expiredRefreshBtn}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowDevModal(true)}
-                    className="btn-grad-secondary px-5 py-2.5 text-sm"
-                  >
-                    {t.expiredActivateBtn}
-                  </button>
+          {view === 'expired' && (() => {
+            const expiredHotelId = appState?.hotelId || publicState?.hotelId || '';
+            const expiredHotelUrl =
+              appState?.appWebUrl ||
+              publicState?.appWebUrl ||
+              (expiredHotelId
+                ? `${window.location.origin}/?hotel=${encodeURIComponent(expiredHotelId)}`
+                : window.location.href);
+            const supportWaDigits = formatWhatsappPhone(PROGRAM_SUPPORT_PHONE_DISPLAY);
+            const supportWaMsg = tf('expiredWhatsappMsg', {
+              hotelName: activeHotelName,
+              hotelId: expiredHotelId || '-',
+              url: expiredHotelUrl,
+            });
+            const supportWaHref = `https://wa.me/${supportWaDigits}?text=${encodeURIComponent(supportWaMsg)}`;
+
+            return (
+              <div className="max-w-lg mx-auto px-4 pt-10">
+                <div className="card-custom p-6 sm:p-8 text-center space-y-4">
+                  <ShieldAlert className="w-11 h-11 text-rose-600 mx-auto" />
+                  <h3 className="text-rose-600 font-extrabold text-xl">{t.expiredTitle}</h3>
+                  <p className="text-sm text-[var(--theme-text-muted)] leading-relaxed">
+                    {expiredMessage ? trError(expiredMessage) : t.expiredDefaultMsg}
+                  </p>
+
+                  <div className="hotel-subtle-box p-3.5 text-start space-y-2">
+                    <div className="text-xs font-extrabold text-[var(--theme-text-main)]">
+                      {t.expiredHotelLinkLabel}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        dir="ltr"
+                        value={expiredHotelUrl}
+                        onClick={(e) => (e.target as HTMLInputElement).select()}
+                        className="hotel-input w-full px-3 py-2 text-xs font-mono-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(expiredHotelUrl);
+                            showAlert(t.copied, t.expiredCopiedLinkMsg, 'success');
+                          } catch {
+                            showAlert(t.notice, t.adminCopyManualMsg, 'info');
+                          }
+                        }}
+                        className="btn-grad-secondary px-3 py-2 text-xs shrink-0 min-h-[38px]"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>{t.expiredCopyLinkBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <a
+                      href={supportWaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-grad-success w-full sm:w-auto px-5 py-2.5 text-sm min-h-[44px]"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>
+                        {tf('expiredSendWhatsappBtn', { phone: PROGRAM_SUPPORT_PHONE_DISPLAY })}
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setShowDevModal(true)}
+                      className="btn-grad-secondary w-full sm:w-auto px-5 py-2.5 text-sm min-h-[44px]"
+                    >
+                      {t.expiredActivateBtn}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Staff & Admin Room Dashboard (1:1 Index.html #dashboardView) */}
           {view === 'dashboard' && appState && currentUser && (

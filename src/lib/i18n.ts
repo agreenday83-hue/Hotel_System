@@ -191,9 +191,14 @@ const ar = {
   loginAdminLabel: 'Admin',
 
   expiredTitle: 'انتهى الترخيص',
-  expiredDefaultMsg: 'انتهت صلاحية النظام. راجع المطور للتجديد.',
+  expiredDefaultMsg: 'انتهت صلاحية النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد التفعيل.',
   expiredRefreshBtn: 'تحديث',
   expiredActivateBtn: 'تفعيل الترخيص',
+  expiredHotelLinkLabel: 'رابط الفندق لإرساله للتفعيل:',
+  expiredCopyLinkBtn: 'نسخ الرابط',
+  expiredCopiedLinkMsg: 'تم نسخ رابط الفندق بنجاح.',
+  expiredSendWhatsappBtn: 'إرسال الرابط إلى واتساب النظام ({phone})',
+  expiredWhatsappMsg: 'مرحباً، انتهت صلاحية الترخيص ونرغب بتجديد التفعيل:\nالفندق: {hotelName}\nمعرّف الفندق: {hotelId}\nالرابط: {url}',
 
   // Public Showcase View
   publicLogoAlt: 'شعار الفندق',
@@ -854,9 +859,14 @@ const en: TranslationDict = {
   loginAdminLabel: 'Admin',
 
   expiredTitle: 'License Expired',
-  expiredDefaultMsg: 'System license expired. Contact the developer.',
+  expiredDefaultMsg: 'System license expired. Please contact system WhatsApp (009647701608277) to renew activation.',
   expiredRefreshBtn: 'Refresh',
   expiredActivateBtn: 'Activate License',
+  expiredHotelLinkLabel: 'Hotel link to send for activation:',
+  expiredCopyLinkBtn: 'Copy Link',
+  expiredCopiedLinkMsg: 'Hotel link copied.',
+  expiredSendWhatsappBtn: 'Send Link to System WhatsApp ({phone})',
+  expiredWhatsappMsg: 'Hello, our license has expired and we would like to renew activation:\nHotel: {hotelName}\nHotel ID: {hotelId}\nLink: {url}',
 
   publicLogoAlt: 'Hotel Logo',
   publicWelcomeWish: 'We wish you a pleasant stay',
@@ -1504,9 +1514,14 @@ const ckb: TranslationDict = {
   loginAdminLabel: 'Admin',
 
   expiredTitle: 'مۆڵەت بەسەرچووە',
-  expiredDefaultMsg: 'مۆڵەت بەسەرچووە. پەیوەندی بە گەشەپێدەر بکە.',
+  expiredDefaultMsg: 'مۆڵەتی سیستەم بەسەرچووە. تکایە پەیوەندی بە واتساپی سیستەمەوە بکە (009647701608277) بۆ نوێکردنەوە.',
   expiredRefreshBtn: 'نوێکردنەوە',
   expiredActivateBtn: 'چالاککردنی مۆڵەت',
+  expiredHotelLinkLabel: 'بەستەری هۆتێل بۆ ناردن و چالاککردن:',
+  expiredCopyLinkBtn: 'کۆپیکردنی بەستەر',
+  expiredCopiedLinkMsg: 'بەستەری هۆتێل کۆپی کرا.',
+  expiredSendWhatsappBtn: 'ناردنی بەستەر بۆ واتساپی سیستەم ({phone})',
+  expiredWhatsappMsg: 'سڵاو، مۆڵەتی سیستەم بەسەرچووە و دەمانەوێت نوێی بکەینەوە:\nهۆتێل: {hotelName}\nناسنامەی هۆتێل: {hotelId}\nبەستەر: {url}',
 
   publicLogoAlt: 'لۆگۆی هۆتێل',
   publicWelcomeWish: 'هیوای مانەوەیەکی خۆش',
@@ -2154,9 +2169,14 @@ const kmr: TranslationDict = {
   loginAdminLabel: 'Admin',
 
   expiredTitle: 'مۆلەت ب دوماهی هات',
-  expiredDefaultMsg: 'مۆلەت ب دوماهی هات. پەیوەندیێ ب گەشەپێدەری بکە.',
+  expiredDefaultMsg: 'مۆلەتا سیستەمی ب دوماهی هات. هیڤیە پەیوەندیێ ب واتساپێ سیستەمی بکە (009647701608277) بۆ نووکرنێ.',
   expiredRefreshBtn: 'نووکرن',
   expiredActivateBtn: 'چالاککرنا مۆلەتێ',
+  expiredHotelLinkLabel: 'لینکا هۆتێلێ بۆ هنارتن و چالاککرنێ:',
+  expiredCopyLinkBtn: 'کۆپیکرنا لینکێ',
+  expiredCopiedLinkMsg: 'لینکا هۆتێلێ هاتە کۆپیکرن.',
+  expiredSendWhatsappBtn: 'هنارتنا لینکێ بۆ واتساپێ سیستەمی ({phone})',
+  expiredWhatsappMsg: 'سلاڤ، مۆلەتا سیستەمی ب دوماهی هاتیە و مە دڤێت نوو بکەین:\nهۆتێل: {hotelName}\nناسناما هۆتێلێ: {hotelId}\nلینک: {url}',
 
   publicLogoAlt: 'لۆگۆیا هۆتێلێ',
   publicWelcomeWish: 'هیڤیا مانەوەیەکا خۆش',
@@ -2994,14 +3014,24 @@ const EXACT_ERROR_MAP: Record<string, { en: string; ckb: string; kmr: string }> 
     kmr: 'ڕێکخستنێن مۆلەتێ نوو بوون!',
   },
   'انتهت صلاحية تفعيل النظام. يرجى مراجعة المطور لتجديد الترخيص.': {
-    en: 'System license expired. Contact developer.',
-    ckb: 'مۆڵەتی سیستەم بەسەرچووە. پەیوەندی بە گەشەپێدەر بکە.',
-    kmr: 'مۆلەتا سیستەمی ب دوماهی هات. پەیوەندیێ ب گەشەپێدەری بکە.',
+    en: 'System license expired. Please contact system WhatsApp (009647701608277) to renew activation.',
+    ckb: 'مۆڵەتی سیستەم بەسەرچووە. تکایە پەیوەندی بە واتساپی سیستەمەوە بکە (009647701608277) بۆ نوێکردنەوە.',
+    kmr: 'مۆلەتا سیستەمی ب دوماهی هات. هیڤیە پەیوەندیێ ب واتساپێ سیستەمی بکە (009647701608277) بۆ نووکرنێ.',
   },
   'انتهت صلاحية تفعيل النظام أو تم إيقافه. يرجى مراجعة المطور لتجديد الترخيص.': {
-    en: 'System license expired or stopped. Contact developer.',
-    ckb: 'مۆڵەتی سیستەم بەسەرچووە یان ڕاگیراوە. پەیوەندی بە گەشەپێدەر بکە.',
-    kmr: 'مۆلەتا سیستەمی ب دوماهی هات یان ڕاگرتیە. پەیوەندیێ ب گەشەپێدەری بکە.',
+    en: 'System license expired or stopped. Please contact system WhatsApp (009647701608277) to renew.',
+    ckb: 'مۆڵەتی سیستەم بەسەرچووە یان ڕاگیراوە. تکایە پەیوەندی بە واتساپی سیستەمەوە بکە (009647701608277).',
+    kmr: 'مۆلەتا سیستەمی ب دوماهی هات یان ڕاگرتیە. هیڤیە پەیوەندیێ ب واتساپێ سیستەمی بکە (009647701608277).',
+  },
+  'انتهت صلاحية تفعيل النظام. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.': {
+    en: 'System license expired. Please contact system WhatsApp (009647701608277) to renew activation.',
+    ckb: 'مۆڵەتی سیستەم بەسەرچووە. تکایە پەیوەندی بە واتساپی سیستەمەوە بکە (009647701608277) بۆ نوێکردنەوە.',
+    kmr: 'مۆلەتا سیستەمی ب دوماهی هات. هیڤیە پەیوەندیێ ب واتساپێ سیستەمی بکە (009647701608277) بۆ نووکرنێ.',
+  },
+  'انتهت صلاحية تفعيل النظام أو تم إيقافه. يرجى التواصل مع واتساب النظام (009647701608277) لتجديد الترخيص.': {
+    en: 'System license expired or stopped. Please contact system WhatsApp (009647701608277) to renew.',
+    ckb: 'مۆڵەتی سیستەم بەسەرچووە یان ڕاگیراوە. تکایە پەیوەندی بە واتساپی سیستەمەوە بکە (009647701608277).',
+    kmr: 'مۆلەتا سیستەمی ب دوماهی هات یان ڕاگرتیە. هیڤیە پەیوەندیێ ب واتساپێ سیستەمی بکە (009647701608277).',
   },
   'انتهت صلاحية الترخيص.': {
     en: 'License expired.',
