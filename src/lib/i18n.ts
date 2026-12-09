@@ -197,7 +197,7 @@ const ar = {
   expiredHotelLinkLabel: 'رابط الفندق لإرساله للتفعيل:',
   expiredCopyLinkBtn: 'نسخ الرابط',
   expiredCopiedLinkMsg: 'تم نسخ رابط الفندق بنجاح.',
-  expiredSendWhatsappBtn: 'إرسال الرابط إلى واتساب النظام ({phone})',
+  expiredSendWhatsappBtn: 'طلب التفعيل',
   expiredWhatsappMsg: 'مرحباً، انتهت صلاحية الترخيص ونرغب بتجديد التفعيل:\nالفندق: {hotelName}\nمعرّف الفندق: {hotelId}\nالرابط: {url}',
 
   // Public Showcase View
@@ -866,7 +866,7 @@ const en: TranslationDict = {
   expiredHotelLinkLabel: 'Hotel link to send for activation:',
   expiredCopyLinkBtn: 'Copy Link',
   expiredCopiedLinkMsg: 'Hotel link copied.',
-  expiredSendWhatsappBtn: 'Send Link to System WhatsApp ({phone})',
+  expiredSendWhatsappBtn: 'Request Activation',
   expiredWhatsappMsg: 'Hello, our license has expired and we would like to renew activation:\nHotel: {hotelName}\nHotel ID: {hotelId}\nLink: {url}',
 
   publicLogoAlt: 'Hotel Logo',
@@ -1522,7 +1522,7 @@ const ckb: TranslationDict = {
   expiredHotelLinkLabel: 'بەستەری هۆتێل بۆ ناردن و چالاککردن:',
   expiredCopyLinkBtn: 'کۆپیکردنی بەستەر',
   expiredCopiedLinkMsg: 'بەستەری هۆتێل کۆپی کرا.',
-  expiredSendWhatsappBtn: 'ناردنی بەستەر بۆ واتساپی سیستەم ({phone})',
+  expiredSendWhatsappBtn: 'داواکردنی چالاککردن',
   expiredWhatsappMsg: 'سڵاو، مۆڵەتی سیستەم بەسەرچووە و دەمانەوێت نوێی بکەینەوە:\nهۆتێل: {hotelName}\nناسنامەی هۆتێل: {hotelId}\nبەستەر: {url}',
 
   publicLogoAlt: 'لۆگۆی هۆتێل',
@@ -2178,7 +2178,7 @@ const kmr: TranslationDict = {
   expiredHotelLinkLabel: 'لینکا هۆتێلێ بۆ هنارتن و چالاککرنێ:',
   expiredCopyLinkBtn: 'کۆپیکرنا لینکێ',
   expiredCopiedLinkMsg: 'لینکا هۆتێلێ هاتە کۆپیکرن.',
-  expiredSendWhatsappBtn: 'هنارتنا لینکێ بۆ واتساپێ سیستەمی ({phone})',
+  expiredSendWhatsappBtn: 'داخوازا چالاککرنێ',
   expiredWhatsappMsg: 'سلاڤ، مۆلەتا سیستەمی ب دوماهی هاتیە و مە دڤێت نوو بکەین:\nهۆتێل: {hotelName}\nناسناما هۆتێلێ: {hotelId}\nلینک: {url}',
 
   publicLogoAlt: 'لۆگۆیا هۆتێلێ',
