@@ -13,6 +13,7 @@ import type {
   ExpenseRecord,
   HotelBrandInfo,
   HrEntry,
+  VoucherRecord,
 } from '../types';
 import {
   CHART_PALETTE,
@@ -301,6 +302,20 @@ export type PrintPayload =
       totalSalaries: number;
       totalAdvances: number;
       totalLeaveDays: number;
+    }
+  | {
+      kind: 'voucher_receipt';
+      lang?: AppLanguage;
+      brand: HotelBrandInfo;
+      voucher: VoucherRecord;
+    }
+  | {
+      kind: 'vouchers_archive_report';
+      lang?: AppLanguage;
+      brand: HotelBrandInfo;
+      periodLabel: string;
+      totalAmount: number;
+      vouchers: VoucherRecord[];
     };
 
 export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload }) => {
@@ -1130,6 +1145,168 @@ export const PrintSheet: React.FC<{ payload: PrintPayload | null }> = ({ payload
               </tbody>
             </table>
           )}
+
+          <div className="text-center pt-2 border-t border-slate-300">
+            <ProgramIconImg className="program-footer-icon mx-auto" />
+          </div>
+        </div>
+      )}
+
+      {payload.kind === 'voucher_receipt' && (
+        <div className="max-w-xl mx-auto border-2 border-slate-900 rounded-2xl p-5 sm:p-6 space-y-4 bg-white">
+          <UnifiedPrintHeader
+            brand={payload.brand}
+            lang={activeLang}
+            title={t.printVoucherHeader}
+            serial={payload.voucher.voucherNumber}
+            compact
+          />
+
+          <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+            <div className="border border-slate-300 rounded-xl p-2.5 bg-slate-50">
+              <div className="font-bold text-slate-600">{t.printVoucherNumLabel}</div>
+              <div className="font-extrabold font-mono-nums text-slate-900 mt-1">
+                {payload.voucher.voucherNumber}
+              </div>
+            </div>
+            <div className="border border-slate-300 rounded-xl p-2.5 bg-slate-50">
+              <div className="font-bold text-slate-600">{t.printVoucherDateLabel}</div>
+              <div className="font-extrabold tabular-nums text-slate-900 mt-1">
+                {payload.voucher.voucherDate}
+              </div>
+            </div>
+            <div className="border-2 border-slate-900 rounded-xl p-2.5 bg-emerald-50 text-emerald-950">
+              <div className="font-bold">{t.printColAmount}</div>
+              <div className="font-extrabold tabular-nums text-sm mt-1">
+                {Math.round(Number(payload.voucher.amount || 0)).toLocaleString()} {t.currencyDinar}
+              </div>
+            </div>
+          </div>
+
+          <table className="w-full border-collapse text-xs sm:text-sm">
+            <tbody>
+              <tr>
+                <td className="p-2.5 border border-slate-300 bg-slate-50 font-bold w-40">
+                  {t.printVoucherPartyLabel}
+                </td>
+                <td className="p-2.5 border border-slate-300 font-extrabold text-slate-900">
+                  {payload.voucher.partyName}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-2.5 border border-slate-300 bg-slate-50 font-bold">
+                  {t.printVoucherCategoryLabel}
+                </td>
+                <td className="p-2.5 border border-slate-300 font-bold text-slate-800">
+                  {payload.voucher.category}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-2.5 border border-slate-300 bg-slate-50 font-bold">
+                  {t.printVoucherReasonLabel}
+                </td>
+                <td className="p-2.5 border border-slate-300 text-slate-800">
+                  {payload.voucher.note || '—'}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-2.5 border border-slate-300 bg-slate-50 font-bold">
+                  {t.printVoucherIssuedByLabel}
+                </td>
+                <td className="p-2.5 border border-slate-300 font-semibold text-slate-700">
+                  {payload.voucher.recordedBy || 'Admin'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="grid grid-cols-2 gap-6 pt-10 pb-2 text-center text-xs">
+            <div>
+              <div className="border-t-2 border-dotted border-slate-700 pt-2 font-extrabold text-slate-900">
+                {t.printVoucherSigRecipient}
+              </div>
+              <div className="text-[11px] text-slate-600 mt-0.5">{payload.voucher.partyName}</div>
+            </div>
+            <div>
+              <div className="border-t-2 border-dotted border-slate-700 pt-2 font-extrabold text-slate-900">
+                {t.printVoucherSigAdmin}
+              </div>
+              <div className="text-[11px] text-slate-600 mt-0.5">
+                {payload.voucher.recordedBy || 'Admin'}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-700">
+            {t.printVoucherBoxFileNote}
+          </div>
+
+          <div className="text-center pt-2 border-t border-slate-300">
+            <ProgramIconImg className="program-footer-icon mx-auto" />
+          </div>
+        </div>
+      )}
+
+      {payload.kind === 'vouchers_archive_report' && (
+        <div className="space-y-4">
+          <UnifiedPrintHeader
+            brand={payload.brand}
+            lang={activeLang}
+            title={t.printVouchersArchiveHeader}
+            subtitle={payload.periodLabel}
+            compact
+            logoOnly
+          />
+
+          <div className="grid grid-cols-2 gap-2.5 text-center text-xs">
+            <div className="border border-slate-300 rounded-lg p-2 bg-slate-50">
+              <div className="font-bold text-slate-600">
+                {tf('vchArchiveTitle', { count: payload.vouchers.length })}
+              </div>
+              <div className="font-extrabold tabular-nums mt-0.5">{payload.vouchers.length}</div>
+            </div>
+            <div className="border border-indigo-400 rounded-lg p-2 bg-indigo-50 text-indigo-950">
+              <div className="font-bold">{t.vchTotalKpi}</div>
+              <div className="font-extrabold tabular-nums mt-0.5">
+                {payload.totalAmount.toLocaleString()} {t.currencyIqd}
+              </div>
+            </div>
+          </div>
+
+          <table className="w-full border-collapse text-xs text-center">
+            <thead>
+              <tr className="bg-slate-900 text-white">
+                <th className="p-2 border border-slate-900">{t.vchNumberCol}</th>
+                <th className="p-2 border border-slate-900 text-start">{t.vchPartyLabel}</th>
+                <th className="p-2 border border-slate-900 text-start">
+                  {t.expSelectCategoryLabel}
+                </th>
+                <th className="p-2 border border-slate-900">{t.printColAmount}</th>
+                <th className="p-2 border border-slate-900">{t.expDateLabel}</th>
+                <th className="p-2 border border-slate-900">{t.vchRecordedByCol}</th>
+                <th className="p-2 border border-slate-900 text-start">{t.expNoteLabel}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payload.vouchers.map((v) => (
+                <tr key={v.id}>
+                  <td className="p-2 border border-slate-300 font-mono-nums font-bold">
+                    {v.voucherNumber}
+                  </td>
+                  <td className="p-2 border border-slate-300 text-start font-bold">
+                    {v.partyName}
+                  </td>
+                  <td className="p-2 border border-slate-300 text-start">{v.category}</td>
+                  <td className="p-2 border border-slate-300 tabular-nums font-extrabold text-indigo-900">
+                    {Math.round(Number(v.amount || 0)).toLocaleString()} {t.currencyDinar}
+                  </td>
+                  <td className="p-2 border border-slate-300 tabular-nums">{v.voucherDate}</td>
+                  <td className="p-2 border border-slate-300">{v.recordedBy}</td>
+                  <td className="p-2 border border-slate-300 text-start">{v.note || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           <div className="text-center pt-2 border-t border-slate-300">
             <ProgramIconImg className="program-footer-icon mx-auto" />

@@ -129,6 +129,7 @@
         "carouselTexts": { "type": "array" },
         "carouselImages": { "type": "array" },
         "employeeNames": { "type": "array" },
+        "expenseCategories": { "type": "array" },
         "ownerUid": {
           "type": "string",
           "minLength": 1,
@@ -421,10 +422,43 @@
         "amount": { "type": "number" },
         "expenseDate": { "type": "string", "minLength": 10, "maxLength": 20 },
         "note": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "maxLength": 80 },
+        "voucherId": { "type": "string", "maxLength": 128 },
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "category", "amount", "expenseDate", "note", "ownerUid", "createdAt"]
+    },
+    "VoucherRecord": {
+      "title": "VoucherRecord",
+      "description": "Signed receipt/disbursement voucher archived for accounting and reception box-file filing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voucherNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "partyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "voucherDate": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "linkedExpenseId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "voucherNumber",
+        "partyName",
+        "category",
+        "amount",
+        "voucherDate",
+        "note",
+        "recordedBy",
+        "linkedExpenseId",
+        "ownerUid",
+        "createdAt"
+      ]
     },
     "HrEntry": {
       "title": "HrEntry",
@@ -510,6 +544,10 @@
     "/hotels/{hotelId}/hr_entries/{entryId}": {
       "schema": { "$ref": "#/entities/HrEntry" },
       "description": "Employee salary advances and granted leaves managed exclusively by the hotel owner."
+    },
+    "/hotels/{hotelId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/VoucherRecord" },
+      "description": "Official receipt and expense vouchers; staff can create verified vouchers while full archive reads/deletes remain owner-only."
     }
   }
 }

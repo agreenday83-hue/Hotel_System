@@ -17,6 +17,7 @@ import {
   QrCode,
   Receipt,
   RotateCcw,
+  ScrollText,
   Search,
   Share2,
   ShieldCheck,
@@ -46,6 +47,7 @@ import type {
   HrEntryKind,
   RoomData,
   RoomType,
+  VoucherRecord,
 } from '../types';
 import { AdminFirebaseDataModal } from './AdminFirebaseDataModal';
 import { ExpensesModal } from './ExpensesModal';
@@ -63,6 +65,7 @@ import {
   ThemeSwitcherButton,
 } from './ShellComponents';
 import { StaffHrModal } from './StaffHrModal';
+import { VouchersModal } from './VouchersModal';
 
 interface Props {
   appState: AppStateResponse;
@@ -125,6 +128,7 @@ export const AdminConsole: React.FC<Props> = ({
     originalName: string;
     name: string;
     pass: string;
+    salary: string;
   } | null>(null);
   const [deleteEmpTarget, setDeleteEmpTarget] = useState<{ idx: number; name: string } | null>(
     null
@@ -134,6 +138,7 @@ export const AdminConsole: React.FC<Props> = ({
 
   // Dedicated Financial Hub Modals
   const [showExpensesModal, setShowExpensesModal] = useState(false);
+  const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showHrModal, setShowHrModal] = useState(false);
   const [hrInitialEmpName, setHrInitialEmpName] = useState<string | undefined>(undefined);
   const [expPeriodFilter, setExpPeriodFilter] = useState<'month' | 'all'>('month');
@@ -323,6 +328,17 @@ export const AdminConsole: React.FC<Props> = ({
     appState.taxPercent,
   ]);
 
+  const empAdvancesMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of appState.hrEntries || []) {
+      if (entry.kind === 'advance') {
+        const cur = map.get(entry.employeeName) || 0;
+        map.set(entry.employeeName, cur + Math.round(Number(entry.amount || 0)));
+      }
+    }
+    return map;
+  }, [appState.hrEntries]);
+
   /* ==================== Staff Handlers ==================== */
   const handleAddEmployee = async () => {
     const trimmedName = empName.trim();
@@ -336,8 +352,7 @@ export const AdminConsole: React.FC<Props> = ({
       setEmpName('');
       setEmpPass('');
       onStateUpdated(next);
-      setHrInitialEmpName(trimmedName);
-      setShowHrModal(true);
+      showAlert(t.added, t.adminEmpAddedMsg, 'success');
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
     } finally {
@@ -490,22 +505,81 @@ export const AdminConsole: React.FC<Props> = ({
     }
   };
 
+  const handleAddVoucher = async (payload: {
+    partyName: string;
+    category: string;
+    amount: number;
+    voucherDate: string;
+    note: string;
+    includeInExpenses: boolean;
+  }): Promise<VoucherRecord | null> => {
+    setBusy(true);
+    try {
+      const res = await api.addVoucher({
+        partyName: payload.partyName.trim(),
+        category: payload.category.trim(),
+        amount: Math.round(Number(payload.amount || 0)),
+        voucherDate: payload.voucherDate || todayIso(),
+        note: payload.note.trim(),
+        includeInExpenses: payload.includeInExpenses,
+      });
+      SoundFX.playOperation();
+      onStateUpdated(res.state);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
+      showAlert(t.saved, t.vchSavedMsg, 'success');
+      return res.voucher;
+    } catch (err) {
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteVoucher = async (voucherId: string, linkedExpenseId?: string) => {
+    setBusy(true);
+    try {
+      const next = await api.deleteVoucher(voucherId, linkedExpenseId);
+      SoundFX.playOperation();
+      onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
+      showAlert(t.deleted, t.vchDeletedMsg, 'success');
+    } catch (err) {
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSaveEditEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editEmp || !editEmp.name.trim()) {
       return showAlert(t.notice, t.adminWarnEmpName, 'warn');
     }
+    const rawSalary = Number(editEmp.salary || 0);
+    const cleanSalary = Number.isFinite(rawSalary) ? Math.max(0, Math.round(rawSalary)) : 0;
     setBusy(true);
     try {
       const next = await api.updateEmployee(
         editEmp.idx,
         editEmp.originalName,
         editEmp.name.trim(),
-        editEmp.pass.trim()
+        editEmp.pass.trim(),
+        cleanSalary
       );
       SoundFX.playOperation();
       setEditEmp(null);
       onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
       showAlert(t.updated, t.adminEmpUpdatedMsg, 'success');
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -1064,36 +1138,62 @@ export const AdminConsole: React.FC<Props> = ({
                   {t.adminNoEmployees}
                 </div>
               ) : (
-                appState.employees.map((emp, idx) => (
-                  <div key={emp.name} className="flex items-center justify-between py-2.5 gap-2 text-sm">
-                    <div className="min-w-0">
-                      <span className="font-bold">{emp.name}</span>
-                      {Number(emp.salary || 0) > 0 && (
-                        <span className="ms-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          ({Number(emp.salary || 0).toLocaleString()} {t.currencyIqd})
-                        </span>
-                      )}
+                appState.employees.map((emp, idx) => {
+                  const totalSalary = Math.round(Number(emp.salary || 0));
+                  const advancesSum = empAdvancesMap.get(emp.name) || 0;
+                  const remainingSalary = Math.max(0, totalSalary - advancesSum);
+                  return (
+                    <div key={emp.name} className="flex items-center justify-between py-2.5 gap-2 text-sm">
+                      <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-bold">{emp.name}</span>
+                        {totalSalary > 0 &&
+                          (advancesSum > 0 ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
+                              <span className="text-[var(--theme-text-muted)]">
+                                {tf('adminEmpSalaryInline', {
+                                  salary: totalSalary.toLocaleString(),
+                                })}
+                              </span>
+                              <span className="text-[var(--theme-text-muted)]">·</span>
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                {tf('adminEmpRemainingInline', {
+                                  remaining: remainingSalary.toLocaleString(),
+                                })}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                              ({totalSalary.toLocaleString()} {t.currencyIqd})
+                            </span>
+                          ))}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditEmp({
+                              idx,
+                              originalName: emp.name,
+                              name: emp.name,
+                              pass: '',
+                              salary: String(totalSalary),
+                            })
+                          }
+                          className="btn-grad-warning px-3 py-1.5 text-xs rounded-lg"
+                        >
+                          {t.edit}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteEmpTarget({ idx, name: emp.name })}
+                          className="btn-grad-danger px-3 py-1.5 text-xs rounded-lg"
+                        >
+                          {t.delete}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditEmp({ idx, originalName: emp.name, name: emp.name, pass: '' })
-                        }
-                        className="btn-grad-warning px-3 py-1.5 text-xs rounded-lg"
-                      >
-                        {t.edit}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteEmpTarget({ idx, name: emp.name })}
-                        className="btn-grad-danger px-3 py-1.5 text-xs rounded-lg"
-                      >
-                        {t.delete}
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
@@ -1435,8 +1535,8 @@ export const AdminConsole: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* 4 Dedicated Action Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* 5 Dedicated Action Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
           <button
             type="button"
             onClick={() => setShowExpensesModal(true)}
@@ -1451,6 +1551,24 @@ export const AdminConsole: React.FC<Props> = ({
               </div>
               <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
                 {t.hubBtnExpensesSub}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowVouchersModal(true)}
+            className="group flex items-start gap-3 p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] hover:border-indigo-500/60 hover:bg-indigo-500/[0.04] text-start transition cursor-pointer shadow-xs"
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <ScrollText className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[var(--theme-text-main)] leading-snug">
+                {t.hubBtnVouchers}
+              </div>
+              <div className="text-[11px] font-semibold text-[var(--theme-text-muted)] mt-0.5 leading-snug">
+                {t.hubBtnVouchersSub}
               </div>
             </div>
           </button>
@@ -2120,6 +2238,21 @@ export const AdminConsole: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">
+                  {t.adminEmpSalaryFieldLabel}
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={editEmp.salary}
+                  onChange={(e) => setEditEmp({ ...editEmp, salary: e.target.value })}
+                  placeholder="250000"
+                  className="hotel-input w-full px-3.5 py-2 text-sm font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">
                   {t.adminEmpKeepPassLabel}
                 </label>
                 <input
@@ -2326,6 +2459,21 @@ export const AdminConsole: React.FC<Props> = ({
         onClose={() => setShowExpensesModal(false)}
         onAddExpense={handleAddExpense}
         onDeleteExpense={handleDeleteExpense}
+        onPrint={onPrint}
+        showAlert={showAlert}
+      />
+
+      <VouchersModal
+        open={showVouchersModal}
+        brand={brand}
+        vouchers={appState.vouchers || []}
+        employees={appState.employees}
+        expenseCategories={appState.expenseCategories || []}
+        expenses={appState.expenses || []}
+        busy={busy}
+        onClose={() => setShowVouchersModal(false)}
+        onAddVoucher={handleAddVoucher}
+        onDeleteVoucher={handleDeleteVoucher}
         onPrint={onPrint}
         showAlert={showAlert}
       />

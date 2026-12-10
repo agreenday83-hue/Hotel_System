@@ -27,6 +27,20 @@ export interface ExpenseRecord {
   amount: number;
   expenseDate: string;
   note: string;
+  recordedBy?: string;
+  voucherId?: string;
+}
+
+export interface VoucherRecord {
+  id: string;
+  voucherNumber: string;
+  partyName: string;
+  category: string;
+  amount: number;
+  voucherDate: string;
+  note: string;
+  recordedBy: string;
+  linkedExpenseId?: string;
 }
 
 export type HrEntryKind = 'advance' | 'leave';
@@ -202,8 +216,10 @@ export interface AppStateResponse extends HotelBrandInfo {
   knownGuests?: KnownGuest[];
   playConfig?: PlayStoreConfig;
   taxPercent?: number;
+  expenseCategories?: string[];
   expenses?: ExpenseRecord[];
   hrEntries?: HrEntry[];
+  vouchers?: VoucherRecord[];
   appWebUrl?: string;
 }
 

@@ -39,6 +39,7 @@ import type {
   RoomType,
   UndoSnapshotPayload,
   UserRole,
+  VoucherRecord,
 } from '../types';
 import { generateSafeId, hashPin, verifyPin } from './crypto';
 import {
@@ -131,6 +132,7 @@ interface HotelPublicDoc {
   carouselTexts: string[];
   carouselImages: string[];
   employeeNames: string[];
+  expenseCategories?: string[];
   ownerUid: string;
   nextRowCounter: number;
   updatedAt?: Timestamp;
@@ -161,6 +163,21 @@ interface ExpenseDoc {
   amount: number;
   expenseDate: string;
   note: string;
+  recordedBy?: string;
+  voucherId?: string;
+  ownerUid: string;
+}
+
+interface VoucherDoc {
+  id: string;
+  voucherNumber: string;
+  partyName: string;
+  category: string;
+  amount: number;
+  voucherDate: string;
+  note: string;
+  recordedBy: string;
+  linkedExpenseId: string;
   ownerUid: string;
 }
 
@@ -921,6 +938,54 @@ async function readHrEntriesDocs(providedHotelId?: string): Promise<HrEntryDoc[]
   }
 }
 
+async function readVouchersDocs(providedHotelId?: string): Promise<VoucherDoc[]> {
+  const hotelId = await requireActiveHotelId(providedHotelId);
+  const resolvedOwner = await resolveHotelOwnerUid(hotelId);
+  const path = `hotels/${hotelId}/vouchers`;
+  try {
+    const q = query(
+      hotelColRef(hotelId, 'vouchers'),
+      where('ownerUid', '==', resolvedOwner),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => d.data() as VoucherDoc);
+    list.sort((a, b) => {
+      const dateDiff = (b.voucherDate || '').localeCompare(a.voucherDate || '');
+      if (dateDiff !== 0) return dateDiff;
+      return (b.voucherNumber || '').localeCompare(a.voucherNumber || '');
+    });
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+function mergeExpenseCategories(existing: unknown, additions: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (val: unknown) => {
+    const c = cleanText(val, 100);
+    if (c && !seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
+  };
+  if (Array.isArray(existing)) {
+    for (const item of existing) push(item);
+  }
+  for (const item of additions) push(item);
+  return out.slice(0, 50);
+}
+
+function generateVoucherNumber(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const ymd = `${String(d.getFullYear()).slice(-2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `V-${ymd}-${rand}`;
+}
+
 function parseTrackingToken(token: string): { actorName: string; details: string; timestampDisplay: string } {
   const trimmed = String(token || '').trim();
   const tsMatch = trimmed.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/);
@@ -1095,12 +1160,13 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
   cachedHotelId = hotelId;
   cachedOwnerUid = pub.ownerUid;
   const isAdmin = sess.role === 'ADMIN';
-  const [empDocs, roomDocs, archiveDocs, expenseDocs, hrDocs] = await Promise.all([
+  const [empDocs, roomDocs, archiveDocs, expenseDocs, hrDocs, voucherDocs] = await Promise.all([
     readEmployeesDocs(hotelId),
     readRoomsDocs(hotelId),
     readArchiveDocs(hotelId),
     isAdmin ? readExpensesDocs(hotelId) : Promise.resolve([] as ExpenseDoc[]),
     isAdmin ? readHrEntriesDocs(hotelId) : Promise.resolve([] as HrEntryDoc[]),
+    isAdmin ? readVouchersDocs(hotelId) : Promise.resolve([] as VoucherDoc[]),
   ]);
 
   const lic = checkLicenseEffective(pub, priv);
@@ -1178,6 +1244,8 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     amount: Number(x.amount || 0),
     expenseDate: x.expenseDate,
     note: x.note || '',
+    recordedBy: x.recordedBy || '',
+    voucherId: x.voucherId || '',
   }));
 
   const hrEntries: HrEntry[] = hrDocs.map((h) => ({
@@ -1191,6 +1259,23 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     entryDate: h.entryDate,
     note: h.note || '',
   }));
+
+  const vouchers: VoucherRecord[] = voucherDocs.map((v) => ({
+    id: v.id,
+    voucherNumber: v.voucherNumber,
+    partyName: v.partyName,
+    category: v.category,
+    amount: Number(v.amount || 0),
+    voucherDate: v.voucherDate,
+    note: v.note || '',
+    recordedBy: v.recordedBy || '',
+    linkedExpenseId: v.linkedExpenseId || '',
+  }));
+
+  const expenseCategories = mergeExpenseCategories(
+    syncedPub.expenseCategories,
+    isAdmin ? expenses.map((e) => e.category) : []
+  );
 
   return {
     isSetup: true,
@@ -1207,6 +1292,7 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
     })),
     rooms: resolvedRooms,
     knownGuests: collectKnownGuests(roomDocs, archiveDocs),
+    expenseCategories,
     appWebUrl: buildHotelWebUrl(hotelId),
     ...(isAdmin
       ? {
@@ -1214,6 +1300,7 @@ async function buildFullAppState(sess: HotelSession): Promise<AppStateResponse> 
           taxPercent: Math.max(0, Math.min(100, Number(priv.taxPercent || 0))),
           expenses,
           hrEntries,
+          vouchers,
         }
       : {}),
   };
@@ -1541,6 +1628,7 @@ export const firestoreApi = {
       carouselTexts: [] as string[],
       carouselImages: [] as string[],
       employeeNames: [] as string[],
+      expenseCategories: [] as string[],
       ownerUid: user.uid,
       nextRowCounter: 2,
       updatedAt: serverTimestamp(),
@@ -1973,19 +2061,28 @@ export const firestoreApi = {
     const expenseDate = cleanDate(payload.expenseDate) || getIsoDateDaysFromNow(0);
     const note = cleanText(payload.note, 400);
 
-    const ownerUid = await resolveHotelOwnerUid(hotelId);
+    const pub = await readHotelPublicDoc(hotelId);
+    if (!pub) throw new Error('إعدادات الفندق غير موجودة.');
+    const nextCategories = mergeExpenseCategories(pub.expenseCategories, [category]);
     const expenseId = generateSafeId('exp');
     const path = `hotels/${hotelId}/expenses/${expenseId}`;
     try {
-      await setDoc(hotelSubDocRef(hotelId, 'expenses', expenseId), {
+      const batch = writeBatch(db);
+      batch.set(hotelSubDocRef(hotelId, 'expenses', expenseId), {
         id: expenseId,
         category,
         amount,
         expenseDate,
         note,
-        ownerUid,
+        recordedBy: cleanText(sess.name, 80) || 'Admin',
+        ownerUid: pub.ownerUid,
         createdAt: serverTimestamp(),
       });
+      batch.update(hotelPublicRef(hotelId), {
+        expenseCategories: nextCategories,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, path);
     }
@@ -2005,6 +2102,202 @@ export const firestoreApi = {
       handleFirestoreError(err, OperationType.DELETE, path);
     }
     return buildFullAppState(sess);
+  },
+
+  async addVoucher(payload: {
+    partyName: string;
+    category: string;
+    amount: number | string;
+    voucherDate?: string;
+    note?: string;
+    includeInExpenses?: boolean;
+  }): Promise<{ state: AppStateResponse; voucher: VoucherRecord }> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const partyName = cleanText(payload.partyName, 120);
+    if (!partyName) throw new Error('يرجى إدخال اسم المستلم أو الجهة.');
+    const category = cleanText(payload.category, 100);
+    if (!category) throw new Error('أدخل فئة المصروف.');
+    const amount = Math.round(cleanNum(payload.amount));
+    if (amount <= 0 || amount > 1000000000) {
+      throw new Error('أدخل مبلغاً صحيحاً أكبر من صفر.');
+    }
+    const voucherDate = cleanDate(payload.voucherDate) || getIsoDateDaysFromNow(0);
+    const note = cleanText(payload.note, 400);
+    const includeExpense = payload.includeInExpenses !== false;
+    const recordedBy = cleanText(sess.name, 80) || 'Admin';
+
+    const pub = await readHotelPublicDoc(hotelId);
+    if (!pub) throw new Error('إعدادات الفندق غير موجودة.');
+    const nextCategories = mergeExpenseCategories(pub.expenseCategories, [category]);
+
+    const voucherId = generateSafeId('vch');
+    const voucherNumber = generateVoucherNumber();
+    const linkedExpenseId = includeExpense ? generateSafeId('exp') : '';
+
+    try {
+      const batch = writeBatch(db);
+      batch.set(hotelSubDocRef(hotelId, 'vouchers', voucherId), {
+        id: voucherId,
+        voucherNumber,
+        partyName,
+        category,
+        amount,
+        voucherDate,
+        note,
+        recordedBy,
+        linkedExpenseId,
+        ownerUid: pub.ownerUid,
+        createdAt: serverTimestamp(),
+      });
+      if (linkedExpenseId) {
+        const expNote = cleanText(
+          note ? `${partyName} — ${note} [سند: ${voucherNumber}]` : `${partyName} [سند: ${voucherNumber}]`,
+          400
+        );
+        batch.set(hotelSubDocRef(hotelId, 'expenses', linkedExpenseId), {
+          id: linkedExpenseId,
+          category,
+          amount,
+          expenseDate: voucherDate,
+          note: expNote,
+          recordedBy,
+          voucherId,
+          ownerUid: pub.ownerUid,
+          createdAt: serverTimestamp(),
+        });
+      }
+      batch.update(hotelPublicRef(hotelId), {
+        expenseCategories: nextCategories,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `hotels/${hotelId}/vouchers/${voucherId}`);
+    }
+
+    const state = await buildFullAppState(sess);
+    const created: VoucherRecord = {
+      id: voucherId,
+      voucherNumber,
+      partyName,
+      category,
+      amount,
+      voucherDate,
+      note,
+      recordedBy,
+      linkedExpenseId,
+    };
+    return { state, voucher: created };
+  },
+
+  async deleteVoucher(voucherIdRaw: string, linkedExpenseIdRaw?: string): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const voucherId = String(voucherIdRaw || '').trim();
+    if (!isValidTenantId(voucherId)) throw new Error('معرّف السند غير صالح.');
+    const linkedId = String(linkedExpenseIdRaw || '').trim();
+
+    try {
+      const batch = writeBatch(db);
+      batch.delete(hotelSubDocRef(hotelId, 'vouchers', voucherId));
+      if (linkedId && isValidTenantId(linkedId)) {
+        batch.delete(hotelSubDocRef(hotelId, 'expenses', linkedId));
+      }
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `hotels/${hotelId}/vouchers/${voucherId}`);
+    }
+    return buildFullAppState(sess);
+  },
+
+  async addDailyExpense(payload: {
+    category: string;
+    partyName?: string;
+    amount: number | string;
+    expenseDate?: string;
+    note?: string;
+    actorTicket: string;
+  }): Promise<{ voucher: VoucherRecord; expenseCategories: string[] }> {
+    const sess = requireHotelSession();
+    const hotelId = sess.hotelId;
+    if (!payload.actorTicket) {
+      throw new Error('يرجى إدخال الرمز السري للموظف لتأكيد المصروف.');
+    }
+    const verifiedActor = cleanText(consumeActorTicket(sess, payload.actorTicket), 80) || sess.name;
+    const category = cleanText(payload.category, 100);
+    if (!category) throw new Error('أدخل فئة المصروف.');
+    const amount = Math.round(cleanNum(payload.amount));
+    if (amount <= 0 || amount > 1000000000) {
+      throw new Error('أدخل مبلغ مصروف صحيح أكبر من صفر.');
+    }
+    const partyName = cleanText(payload.partyName || verifiedActor, 120) || verifiedActor;
+    const expenseDate = cleanDate(payload.expenseDate) || getIsoDateDaysFromNow(0);
+    const rawNote = cleanText(payload.note, 340);
+
+    const pub = await readHotelPublicDoc(hotelId);
+    if (!pub) throw new Error('إعدادات الفندق غير موجودة.');
+    const nextCategories = mergeExpenseCategories(pub.expenseCategories, [category]);
+
+    const expenseId = generateSafeId('exp');
+    const voucherId = generateSafeId('vch');
+    const voucherNumber = generateVoucherNumber();
+    const expNote = cleanText(
+      rawNote
+        ? `${partyName} — ${rawNote} [سند: ${voucherNumber}]`
+        : `${partyName} [سند: ${voucherNumber}]`,
+      400
+    );
+
+    try {
+      const batch = writeBatch(db);
+      batch.set(hotelSubDocRef(hotelId, 'expenses', expenseId), {
+        id: expenseId,
+        category,
+        amount,
+        expenseDate,
+        note: expNote,
+        recordedBy: verifiedActor,
+        voucherId,
+        ownerUid: pub.ownerUid,
+        createdAt: serverTimestamp(),
+      });
+      batch.set(hotelSubDocRef(hotelId, 'vouchers', voucherId), {
+        id: voucherId,
+        voucherNumber,
+        partyName,
+        category,
+        amount,
+        voucherDate: expenseDate,
+        note: rawNote,
+        recordedBy: verifiedActor,
+        linkedExpenseId: expenseId,
+        ownerUid: pub.ownerUid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(hotelPublicRef(hotelId), {
+        expenseCategories: nextCategories,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `hotels/${hotelId}/expenses/${expenseId}`);
+    }
+
+    return {
+      voucher: {
+        id: voucherId,
+        voucherNumber,
+        partyName,
+        category,
+        amount,
+        voucherDate: expenseDate,
+        note: rawNote,
+        recordedBy: verifiedActor,
+        linkedExpenseId: expenseId,
+      },
+      expenseCategories: nextCategories,
+    };
   },
 
   async addHrEntry(payload: {
@@ -2106,7 +2399,8 @@ export const firestoreApi = {
     idx: number,
     originalName: string,
     newNameRaw: string,
-    newPassRaw: string
+    newPassRaw: string,
+    salaryRaw?: number | string
   ): Promise<AppStateResponse> {
     const sess = requireAdminSession();
     const hotelId = sess.hotelId;
@@ -2132,6 +2426,10 @@ export const firestoreApi = {
 
     const target = emps[targetIdx];
     const nextHash = newPass ? await hashPin(newPass) : target.passwordHash;
+    const nextSalary =
+      salaryRaw !== undefined
+        ? Math.max(0, Math.min(1000000000, Math.round(cleanNum(salaryRaw))))
+        : Number(target.salary || 0);
     const nextNames = emps.map((e, i) => (i === targetIdx ? newName : e.name)).slice(0, 50);
 
     try {
@@ -2139,6 +2437,7 @@ export const firestoreApi = {
       batch.update(hotelSubDocRef(hotelId, 'employees', target.id), {
         name: newName,
         passwordHash: nextHash,
+        salary: nextSalary,
         updatedAt: serverTimestamp(),
       });
       batch.update(hotelPublicRef(hotelId), {

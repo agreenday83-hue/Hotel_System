@@ -112,7 +112,7 @@ service cloud.firestore {
         'hotelName', 'hotelPhone', 'hotelPhone1', 'hotelPhone2', 'hotelPhone3',
         'hotelAddress', 'hotelEmail', 'hotelMapUrl', 'hotelLogo',
         'hotelBarcode', 'hotelLocationQr', 'carouselTexts', 'carouselImages',
-        'employeeNames', 'ownerUid', 'nextRowCounter', 'updatedAt'
+        'employeeNames', 'expenseCategories', 'ownerUid', 'nextRowCounter', 'updatedAt'
       ]) &&
       data.isSetup is bool &&
       data.isExpired is bool &&
@@ -132,6 +132,7 @@ service cloud.firestore {
       isValidStringList(data.carouselTexts, 10, 200) &&
       isValidStringList(data.carouselImages, 10, 800) &&
       isValidStringList(data.employeeNames, 50, 60) &&
+      (!('expenseCategories' in data) || isValidStringList(data.expenseCategories, 50, 100)) &&
       isValidId(data.ownerUid) &&
       data.nextRowCounter is int && data.nextRowCounter >= 2 &&
       data.updatedAt is timestamp;
@@ -343,13 +344,37 @@ service cloud.firestore {
         'id', 'category', 'amount', 'expenseDate', 'note', 'ownerUid', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'category', 'amount', 'expenseDate', 'note', 'ownerUid', 'createdAt'
+        'id', 'category', 'amount', 'expenseDate', 'note', 'recordedBy', 'voucherId', 'ownerUid', 'createdAt'
       ]) &&
       isValidId(data.id) &&
       data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
       data.amount is number && data.amount > 0 && data.amount <= 1000000000 &&
       data.expenseDate is string && data.expenseDate.size() >= 10 && data.expenseDate.size() <= 20 &&
       data.note is string && data.note.size() <= 400 &&
+      (!('recordedBy' in data) || (data.recordedBy is string && data.recordedBy.size() <= 80)) &&
+      (!('voucherId' in data) || (data.voucherId is string && data.voucherId.size() <= 128)) &&
+      isValidId(data.ownerUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+        'id', 'voucherNumber', 'partyName', 'category', 'amount',
+        'voucherDate', 'note', 'recordedBy', 'linkedExpenseId', 'ownerUid', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'voucherNumber', 'partyName', 'category', 'amount',
+        'voucherDate', 'note', 'recordedBy', 'linkedExpenseId', 'ownerUid', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.voucherNumber is string && data.voucherNumber.size() >= 1 && data.voucherNumber.size() <= 40 &&
+      data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 120 &&
+      data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+      data.amount is number && data.amount > 0 && data.amount <= 1000000000 &&
+      data.voucherDate is string && data.voucherDate.size() >= 10 && data.voucherDate.size() <= 20 &&
+      data.note is string && data.note.size() <= 400 &&
+      data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 80 &&
+      data.linkedExpenseId is string && data.linkedExpenseId.size() <= 128 &&
       isValidId(data.ownerUid) &&
       data.createdAt is timestamp;
     }
@@ -511,7 +536,7 @@ service cloud.firestore {
                     'hotelName', 'hotelPhone', 'hotelPhone1', 'hotelPhone2', 'hotelPhone3',
                     'hotelAddress', 'hotelEmail', 'hotelMapUrl', 'hotelLogo',
                     'hotelBarcode', 'hotelLocationQr', 'carouselTexts', 'carouselImages',
-                    'employeeNames', 'nextRowCounter', 'updatedAt'
+                    'employeeNames', 'expenseCategories', 'nextRowCounter', 'updatedAt'
                   ]) || (
                     incoming().diff(existing()).affectedKeys().hasOnly([
                       'isExpired', 'isActivated', 'expiryMessage', 'updatedAt'
@@ -520,6 +545,9 @@ service cloud.firestore {
                     incoming().isActivated == false
                   )
                 )
+              ) || (
+                isHotelStaff(hotelId) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['expenseCategories', 'updatedAt'])
               ) || (
                 isSystemDeveloper() &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
@@ -677,13 +705,27 @@ service cloud.firestore {
         allow list: if isHotelOwner(hotelId) &&
           resource.data.ownerUid == get(hotelRootPath(hotelId)).data.ownerUid;
         allow create: if isValidId(hotelId) && isValidId(expenseId) &&
-          isHotelOwner(hotelId) &&
+          isHotelStaff(hotelId) &&
           isValidExpense(incoming()) &&
           incoming().id == expenseId &&
           incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
           incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isValidId(hotelId) && isValidId(expenseId) && isHotelOwner(hotelId);
+      }
+
+      match /vouchers/{voucherId} {
+        allow get: if isValidId(hotelId) && isValidId(voucherId) && isHotelOwner(hotelId);
+        allow list: if isHotelOwner(hotelId) &&
+          resource.data.ownerUid == get(hotelRootPath(hotelId)).data.ownerUid;
+        allow create: if isValidId(hotelId) && isValidId(voucherId) &&
+          isHotelStaff(hotelId) &&
+          isValidVoucher(incoming()) &&
+          incoming().id == voucherId &&
+          incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(hotelId) && isValidId(voucherId) && isHotelOwner(hotelId);
       }
 
       match /hr_entries/{entryId} {

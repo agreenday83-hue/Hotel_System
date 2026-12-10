@@ -15,6 +15,7 @@ import {
   LogOut,
   Map as MapIcon,
   MessageCircle,
+  Receipt,
   RotateCcw,
   Search,
   Settings,
@@ -25,6 +26,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AdminConsole } from './components/AdminConsole';
+import { DailyExpenseModal } from './components/DailyExpenseModal';
 import {
   ArchivedGroupsModal,
   CompanyGroupReportModal,
@@ -148,6 +150,7 @@ export default function App() {
   const [showHotelMap, setShowHotelMap] = useState(false);
   const [showGroupReport, setShowGroupReport] = useState(false);
   const [showArchivedGroups, setShowArchivedGroups] = useState(false);
+  const [showDailyExpense, setShowDailyExpense] = useState(false);
 
   // Print sheet
   const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
@@ -247,6 +250,7 @@ export default function App() {
       setShowHotelMap(false);
       setShowGroupReport(false);
       setShowArchivedGroups(false);
+      setShowDailyExpense(false);
       loadBootstrap();
       showAlert(curT.sessionExpiredTitle, curT.sessionExpiredMsg, 'warn');
     });
@@ -295,7 +299,11 @@ export default function App() {
         ? 'printing-hotel-status-a4'
         : payload.kind === 'checkout_report' ||
             payload.kind === 'group_report' ||
-            payload.kind === 'employee_profits_report'
+            payload.kind === 'employee_profits_report' ||
+            payload.kind === 'vouchers_archive_report' ||
+            payload.kind === 'expenses_report' ||
+            payload.kind === 'hr_report' ||
+            payload.kind === 'net_profit_report'
           ? 'printing-revenue-table'
           : '';
     document.body.classList.remove('printing-hotel-status-a4', 'printing-revenue-table');
@@ -1193,6 +1201,14 @@ export default function App() {
                         <MapIcon className="w-4 h-4" />
                         <span>{t.dashHotelStatusBtn}</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowDailyExpense(true)}
+                        className="modern-ctrl-btn btn-grad-warning py-2.5 px-3 text-xs min-h-[46px]"
+                      >
+                        <Receipt className="w-4 h-4" />
+                        <span>{t.dashDailyExpensesBtn}</span>
+                      </button>
                       {companyFilter !== 'ALL' && (
                         <button
                           type="button"
@@ -1564,6 +1580,27 @@ export default function App() {
             open={showArchivedGroups}
             brand={brand}
             onClose={() => setShowArchivedGroups(false)}
+            onPrint={handleTriggerPrint}
+            showAlert={showAlert}
+          />
+          <DailyExpenseModal
+            open={showDailyExpense}
+            brand={brand}
+            employees={appState.employees}
+            currentUser={currentUser}
+            expenseCategories={appState.expenseCategories || []}
+            onClose={() => setShowDailyExpense(false)}
+            onExpenseRecorded={(nextCategories) => {
+              setAppState((prev) =>
+                prev ? { ...prev, expenseCategories: nextCategories } : prev
+              );
+              if (currentUser.role === 'ADMIN') {
+                api
+                  .getState()
+                  .then((next) => handleStateUpdated(next))
+                  .catch(() => undefined);
+              }
+            }}
             onPrint={handleTriggerPrint}
             showAlert={showAlert}
           />
