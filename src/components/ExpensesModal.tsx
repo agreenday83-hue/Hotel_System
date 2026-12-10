@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Printer, Receipt, Share2, Trash2, X } from 'lucide-react';
+import { Lock, Pencil, Printer, Receipt, Share2, Trash2, X } from 'lucide-react';
+import { api } from '../lib/api';
 import { type AppLanguage, getI18nForLang, useI18n } from '../lib/i18n';
 import { captureElementToPngAndShare } from '../lib/utils';
 import type { ExpenseCategorySummary, ExpenseRecord, HotelBrandInfo } from '../types';
-import { CHART_PALETTE, ComparisonBarChart, DonutBreakdownChart } from './FinancialCharts';
+import { CHART_PALETTE, DonutBreakdownChart } from './FinancialCharts';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
 import { DocumentLangSelector } from './ShellComponents';
 
@@ -11,6 +12,7 @@ interface ExpensesModalProps {
   open: boolean;
   brand: HotelBrandInfo;
   expenses: ExpenseRecord[];
+  expenseCategories?: string[];
   busy: boolean;
   onClose: () => void;
   onAddExpense: (payload: {
@@ -19,6 +21,15 @@ interface ExpensesModalProps {
     expenseDate: string;
     note: string;
   }) => Promise<boolean>;
+  onUpdateExpense: (
+    expenseId: string,
+    payload: {
+      category: string;
+      amount: number;
+      expenseDate: string;
+      note: string;
+    }
+  ) => Promise<boolean>;
   onDeleteExpense: (expenseId: string) => Promise<void>;
   onPrint: (payload: PrintPayload) => void;
   showAlert: (title: string, msg: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
@@ -37,9 +48,11 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
   open,
   brand,
   expenses,
+  expenseCategories = [],
   busy,
   onClose,
   onAddExpense,
+  onUpdateExpense,
   onDeleteExpense,
   onPrint,
   showAlert,
@@ -51,9 +64,26 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
   const [amountInput, setAmountInput] = useState('');
   const [expDate, setExpDate] = useState(todayIso());
   const [note, setNote] = useState('');
-  const [periodFilter, setPeriodFilter] = useState<'month' | 'all'>('month');
+  const [fromDate, setFromDate] = useState(firstDayOfMonthIso());
+  const [toDate, setToDate] = useState(todayIso());
   const autoSelectedRef = useRef(false);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  // Edit expense state
+  const [editTarget, setEditTarget] = useState<{
+    id: string;
+    catChoice: string;
+    newCatName: string;
+    amountInput: string;
+    expenseDate: string;
+    note: string;
+  } | null>(null);
+
+  // Admin PIN-gated delete confirmation state
+  const [deleteTarget, setDeleteTarget] = useState<ExpenseRecord | null>(null);
+  const [adminPinInput, setAdminPinInput] = useState('');
+  const [pinVerifying, setPinVerifying] = useState(false);
+  const [pinError, setPinError] = useState('');
 
   useEffect(() => {
     setDocLang(lang === 'en' ? 'en' : 'ar');
@@ -64,6 +94,13 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
   const categories = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];
+    for (const c of expenseCategories) {
+      const cat = String(c || '').trim();
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        list.push(cat);
+      }
+    }
     for (const ex of expenses) {
       const cat = String(ex.category || '').trim();
       if (cat && !seen.has(cat)) {
@@ -72,7 +109,7 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
       }
     }
     return list;
-  }, [expenses]);
+  }, [expenses, expenseCategories]);
 
   useEffect(() => {
     if (!autoSelectedRef.current && categories.length > 0) {
@@ -90,11 +127,12 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
   }, [categories, catChoice]);
 
   const filteredExpenses = useMemo(() => {
-    if (periodFilter === 'all') return expenses;
-    const fromD = firstDayOfMonthIso();
-    const toD = todayIso();
-    return expenses.filter((e) => e.expenseDate >= fromD && e.expenseDate <= toD);
-  }, [expenses, periodFilter]);
+    return expenses.filter((e) => {
+      if (fromDate && e.expenseDate < fromDate) return false;
+      if (toDate && e.expenseDate > toDate) return false;
+      return true;
+    });
+  }, [expenses, fromDate, toDate]);
 
   const categorySummaries = useMemo((): ExpenseCategorySummary[] => {
     const map = new Map<string, ExpenseCategorySummary>();
@@ -116,9 +154,14 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
 
   if (!open) return null;
 
-  const periodLabel = periodFilter === 'month' ? t.expPeriodThisMonth : t.expPeriodAll;
-  const docPeriodLabel =
-    periodFilter === 'month' ? docI18n.t.expPeriodThisMonth : docI18n.t.expPeriodAll;
+  const periodLabel = tf('printPeriodLine', {
+    from: fromDate || '—',
+    to: toDate || '—',
+  });
+  const docPeriodLabel = docI18n.tf('printPeriodLine', {
+    from: fromDate || '—',
+    to: toDate || '—',
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,6 +187,56 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
       setNewCatName('');
       setAmountInput('');
       setNote('');
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const chosenCat =
+      editTarget.catChoice === '__NEW__'
+        ? editTarget.newCatName.trim()
+        : editTarget.catChoice.trim();
+    if (!chosenCat) {
+      showAlert(t.notice, t.expCategoryInputLabel, 'warn');
+      return;
+    }
+    const cleanAmt = Math.round(Number(editTarget.amountInput || 0));
+    if (!Number.isFinite(cleanAmt) || cleanAmt <= 0) {
+      showAlert(t.notice, t.expAmountLabel, 'warn');
+      return;
+    }
+    const ok = await onUpdateExpense(editTarget.id, {
+      category: chosenCat,
+      amount: cleanAmt,
+      expenseDate: editTarget.expenseDate || todayIso(),
+      note: editTarget.note.trim(),
+    });
+    if (ok) {
+      setEditTarget(null);
+    }
+  };
+
+  const handleConfirmPinDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    const pin = adminPinInput.trim();
+    if (!pin) {
+      setPinError(t.expDeletePinInvalidMsg);
+      return;
+    }
+    setPinVerifying(true);
+    setPinError('');
+    try {
+      await api.verifyActor('__ADMIN__', pin);
+      const id = deleteTarget.id;
+      setDeleteTarget(null);
+      setAdminPinInput('');
+      await onDeleteExpense(id);
+    } catch {
+      setPinError(t.expDeletePinInvalidMsg);
+    } finally {
+      setPinVerifying(false);
     }
   };
 
@@ -175,31 +268,31 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
           </button>
         </div>
 
-        {/* Toolbar: Period Switcher + Bilingual Selector + Print & Share */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex flex-wrap items-center justify-between gap-2.5">
-          <div className="inline-flex rounded-xl border border-[var(--theme-border-soft)] bg-[var(--app-surface)] p-0.5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setPeriodFilter('month')}
-              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                periodFilter === 'month'
-                  ? 'btn-grad-primary text-white shadow-xs'
-                  : 'text-[var(--theme-text-muted)]'
-              }`}
-            >
-              {t.expPeriodThisMonth}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriodFilter('all')}
-              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                periodFilter === 'all'
-                  ? 'btn-grad-primary text-white shadow-xs'
-                  : 'text-[var(--theme-text-muted)]'
-              }`}
-            >
-              {t.expPeriodAll}
-            </button>
+        {/* Toolbar: Custom Date Range Pickers + Bilingual Selector + Print & Share */}
+        <div className="px-4 sm:px-5 py-3 border-b border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] flex flex-wrap items-end justify-between gap-2.5">
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="block text-[10px] font-bold text-[var(--theme-text-muted)] mb-0.5">
+                {t.rmFromDateLabel}
+              </label>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="hotel-input px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-[var(--theme-text-muted)] mb-0.5">
+                {t.rmToDateLabel}
+              </label>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="hotel-input px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +322,7 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
               onClick={async () => {
                 const ok = await captureElementToPngAndShare(
                   captureRef.current,
-                  `expenses-${periodFilter}-${todayIso()}.png`,
+                  `expenses-${fromDate || 'start'}-to-${toDate || 'end'}.png`,
                   brand.hotelPhone,
                   {
                     brand,
@@ -397,31 +490,19 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
             </div>
           </div>
 
-          {/* Visual Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <DonutBreakdownChart
-              title={t.chartExpensesCatTitle}
-              slices={categorySummaries.map((cat, idx) => ({
-                label: cat.category,
-                value: cat.totalAmount,
-                color: CHART_PALETTE[idx % CHART_PALETTE.length],
-              }))}
-              centerLabel={t.acctTotalExpenses}
-              centerValue={totalExpenses.toLocaleString()}
-              currencySuffix={t.currencyIqd}
-              emptyLabel={t.expNoExpenses}
-            />
-            <ComparisonBarChart
-              title={t.expCategoriesSummaryTitle}
-              items={categorySummaries.map((cat, idx) => ({
-                label: `${cat.category} (${cat.count})`,
-                value: cat.totalAmount,
-                color: CHART_PALETTE[idx % CHART_PALETTE.length],
-              }))}
-              currencySuffix={t.currencyIqd}
-              emptyLabel={t.expNoExpenses}
-            />
-          </div>
+          {/* Visual Donut Chart ONLY (Expense Categories Breakdown) */}
+          <DonutBreakdownChart
+            title={t.chartExpensesCatTitle}
+            slices={categorySummaries.map((cat, idx) => ({
+              label: cat.category,
+              value: cat.totalAmount,
+              color: CHART_PALETTE[idx % CHART_PALETTE.length],
+            }))}
+            centerLabel={t.acctTotalExpenses}
+            centerValue={totalExpenses.toLocaleString()}
+            currencySuffix={t.currencyIqd}
+            emptyLabel={t.expNoExpenses}
+          />
 
           {/* Expenses Log Table */}
           <div className="space-y-2">
@@ -471,15 +552,43 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
                           {ex.note || '—'}
                         </td>
                         <td className="py-2 px-3">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void onDeleteExpense(ex.id)}
-                            className="btn-grad-danger p-1.5 rounded-md"
-                            aria-label={t.delete}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                const catStr = String(ex.category || '').trim();
+                                const inList = categories.includes(catStr);
+                                setEditTarget({
+                                  id: ex.id,
+                                  catChoice: inList ? catStr : '__NEW__',
+                                  newCatName: inList ? '' : catStr,
+                                  amountInput: String(Math.round(Number(ex.amount || 0))),
+                                  expenseDate: ex.expenseDate || todayIso(),
+                                  note: ex.note || '',
+                                });
+                              }}
+                              className="btn-grad-warning p-1.5 rounded-md"
+                              aria-label={t.edit}
+                              title={t.edit}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setPinError('');
+                                setAdminPinInput('');
+                                setDeleteTarget(ex);
+                              }}
+                              className="btn-grad-danger p-1.5 rounded-md"
+                              aria-label={t.delete}
+                              title={t.delete}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -490,6 +599,187 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Edit Expense Modal */}
+      {editTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setEditTarget(null)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
+          >
+            <div className="btn-grad-warning rounded-none flex items-center justify-between px-5 py-3.5 font-extrabold text-sm">
+              <span>{t.expEditModalTitle}</span>
+              <button type="button" onClick={() => setEditTarget(null)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.expSelectCategoryLabel}</label>
+                <select
+                  value={editTarget.catChoice}
+                  onChange={(e) => setEditTarget({ ...editTarget, catChoice: e.target.value })}
+                  className="hotel-select w-full px-3 py-2 text-sm font-bold"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                  <option value="__NEW__">{t.expNewCategoryOption}</option>
+                </select>
+              </div>
+              {editTarget.catChoice === '__NEW__' && (
+                <div>
+                  <label className="block text-xs font-bold mb-1">{t.expCategoryInputLabel}</label>
+                  <input
+                    type="text"
+                    value={editTarget.newCatName}
+                    onChange={(e) => setEditTarget({ ...editTarget, newCatName: e.target.value })}
+                    className="hotel-input w-full px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-bold mb-1">{t.expAmountLabel}</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    value={editTarget.amountInput}
+                    onChange={(e) => setEditTarget({ ...editTarget, amountInput: e.target.value })}
+                    className="hotel-input w-full px-3 py-2 text-sm font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">{t.expDateLabel}</label>
+                  <input
+                    type="date"
+                    value={editTarget.expenseDate}
+                    onChange={(e) => setEditTarget({ ...editTarget, expenseDate: e.target.value })}
+                    className="hotel-input w-full px-3 py-2 text-xs font-semibold tabular-nums"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.expNoteLabel}</label>
+                <input
+                  type="text"
+                  value={editTarget.note}
+                  onChange={(e) => setEditTarget({ ...editTarget, note: e.target.value })}
+                  className="hotel-input w-full px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-between gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="btn-grad-secondary px-4 min-h-[40px] text-xs"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="btn-grad-warning px-5 min-h-[40px] text-xs"
+                >
+                  {t.adminSaveChangesBtn}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Admin PIN Gate Modal for Expense Deletion */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4"
+          onClick={() => {
+            setDeleteTarget(null);
+            setAdminPinInput('');
+            setPinError('');
+          }}
+        >
+          <form
+            onSubmit={handleConfirmPinDelete}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[18px] bg-[var(--app-surface)] text-[var(--theme-text-main)] border border-[var(--theme-border-soft)] overflow-hidden shadow-2xl"
+          >
+            <div className="btn-grad-danger rounded-none flex items-center justify-between px-5 py-3.5 text-white font-extrabold text-sm">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4" />
+                <span>{t.expDeleteConfirmTitle}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setAdminPinInput('');
+                  setPinError('');
+                }}
+                className="cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3.5">
+              <div className="p-3 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] text-xs space-y-1">
+                <div className="font-extrabold">{deleteTarget.category}</div>
+                <div className="font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                  {Math.round(Number(deleteTarget.amount || 0)).toLocaleString()} {t.currencyIqd} ·{' '}
+                  {deleteTarget.expenseDate}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1.5">{t.expDeleteAdminPinPrompt}</label>
+                <input
+                  type="password"
+                  autoFocus
+                  value={adminPinInput}
+                  onChange={(e) => {
+                    setAdminPinInput(e.target.value);
+                    if (pinError) setPinError('');
+                  }}
+                  placeholder={t.expDeleteAdminPinPh}
+                  className="hotel-input w-full px-3.5 py-2 text-sm text-center font-bold"
+                />
+                {pinError && (
+                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400 mt-1.5 mb-0">
+                    {pinError}
+                  </p>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteTarget(null);
+                    setAdminPinInput('');
+                    setPinError('');
+                  }}
+                  className="btn-grad-secondary min-h-[40px] text-xs"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy || pinVerifying}
+                  className="btn-grad-danger min-h-[40px] text-xs"
+                >
+                  {t.adminConfirmDeleteBtn}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Off-screen PNG Capture Card */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
@@ -522,30 +812,18 @@ export const ExpensesModal: React.FC<ExpensesModalProps> = ({
           </div>
 
           {categorySummaries.length > 0 && (
-            <div className="grid grid-cols-2 gap-3">
-              <DonutBreakdownChart
-                title={docI18n.t.chartExpensesCatTitle}
-                slices={categorySummaries.map((cat, idx) => ({
-                  label: cat.category,
-                  value: cat.totalAmount,
-                  color: CHART_PALETTE[idx % CHART_PALETTE.length],
-                }))}
-                centerLabel={docI18n.t.acctTotalExpenses}
-                centerValue={totalExpenses.toLocaleString()}
-                currencySuffix={docI18n.t.currencyIqd}
-                printMode
-              />
-              <ComparisonBarChart
-                title={docI18n.t.expCategoriesSummaryTitle}
-                items={categorySummaries.map((cat, idx) => ({
-                  label: `${cat.category} (${cat.count})`,
-                  value: cat.totalAmount,
-                  color: CHART_PALETTE[idx % CHART_PALETTE.length],
-                }))}
-                currencySuffix={docI18n.t.currencyIqd}
-                printMode
-              />
-            </div>
+            <DonutBreakdownChart
+              title={docI18n.t.chartExpensesCatTitle}
+              slices={categorySummaries.map((cat, idx) => ({
+                label: cat.category,
+                value: cat.totalAmount,
+                color: CHART_PALETTE[idx % CHART_PALETTE.length],
+              }))}
+              centerLabel={docI18n.t.acctTotalExpenses}
+              centerValue={totalExpenses.toLocaleString()}
+              currencySuffix={docI18n.t.currencyIqd}
+              printMode
+            />
           )}
 
           <table className="w-full border-collapse text-xs text-center">

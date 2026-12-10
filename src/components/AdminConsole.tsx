@@ -53,9 +53,8 @@ import { AdminFirebaseDataModal } from './AdminFirebaseDataModal';
 import { ExpensesModal } from './ExpensesModal';
 import {
   CHART_PALETTE,
-  ComparisonBarChart,
-  DonutBreakdownChart,
   ProfitBridgeChart,
+  VerticalColumnChart,
 } from './FinancialCharts';
 import { type PrintPayload, UnifiedPrintHeader } from './PrintSheet';
 import {
@@ -141,9 +140,9 @@ export const AdminConsole: React.FC<Props> = ({
   const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showHrModal, setShowHrModal] = useState(false);
   const [hrInitialEmpName, setHrInitialEmpName] = useState<string | undefined>(undefined);
-  const [expPeriodFilter, setExpPeriodFilter] = useState<'month' | 'all'>('month');
-  const [liveMonthReport, setLiveMonthReport] = useState<CheckoutReportResponse | null>(null);
-  const [liveAllReport, setLiveAllReport] = useState<CheckoutReportResponse | null>(null);
+  const [hubFromDate, setHubFromDate] = useState(firstDayOfMonthIso());
+  const [hubToDate, setHubToDate] = useState(todayIso());
+  const [liveHubReport, setLiveHubReport] = useState<CheckoutReportResponse | null>(null);
 
   // Dedicated Revenues (+ Employee Profits toggle) & Smart Net Profit Modals
   const [activeReportModal, setActiveReportModal] = useState<null | 'revenues' | 'net_profit'>(
@@ -245,59 +244,39 @@ export const AdminConsole: React.FC<Props> = ({
 
   useEffect(() => {
     let active = true;
+    const fromArg = hubFromDate || '2000-01-01';
+    const toArg = hubToDate || '2099-12-31';
     void api
-      .getCheckoutReportByRoom(firstDayOfMonthIso(), todayIso())
+      .getCheckoutReportByRoom(fromArg, toArg)
       .then((res) => {
-        if (active) setLiveMonthReport(res);
+        if (active) setLiveHubReport(res);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    if (expPeriodFilter !== 'all' || liveAllReport) return;
-    let active = true;
-    void api
-      .getCheckoutReportByRoom('2000-01-01', '2099-12-31')
-      .then((res) => {
-        if (active) setLiveAllReport(res);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [expPeriodFilter, liveAllReport]);
+  }, [hubFromDate, hubToDate, appState.expenses, appState.hrEntries, appState.taxPercent]);
 
   const filteredExpenses = useMemo(() => {
     const all = appState.expenses || [];
-    if (expPeriodFilter === 'all') return all;
-    const fromD = firstDayOfMonthIso();
-    const toD = todayIso();
-    return all.filter((e) => e.expenseDate >= fromD && e.expenseDate <= toD);
-  }, [appState.expenses, expPeriodFilter]);
+    return all.filter((e) => {
+      if (hubFromDate && e.expenseDate < hubFromDate) return false;
+      if (hubToDate && e.expenseDate > hubToDate) return false;
+      return true;
+    });
+  }, [appState.expenses, hubFromDate, hubToDate]);
 
   const liveComparison = useMemo(() => {
-    const grossRevenue =
-      expPeriodFilter === 'month'
-        ? Number(liveMonthReport?.grandTotalAmount || 0)
-        : Number(liveAllReport?.grandTotalAmount || 0);
+    const grossRevenue = Number(liveHubReport?.grandTotalAmount || 0);
     const totalExpenses = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const totalSalaries = (appState.employees || []).reduce(
       (sum, emp) => sum + Number(emp.salary || 0),
       0
     );
-    const fromD = firstDayOfMonthIso();
-    const toD = todayIso();
     const totalAdvances = (appState.hrEntries || []).reduce((sum, entry) => {
       if (entry.kind !== 'advance') return sum;
-      if (
-        expPeriodFilter === 'month' &&
-        (entry.entryDate < fromD || entry.entryDate > toD)
-      ) {
-        return sum;
-      }
+      if (hubFromDate && entry.entryDate < hubFromDate) return sum;
+      if (hubToDate && entry.entryDate > hubToDate) return sum;
       return sum + Number(entry.amount || 0);
     }, 0);
     const totalDeductions = totalExpenses + totalSalaries + totalAdvances;
@@ -319,10 +298,10 @@ export const AdminConsole: React.FC<Props> = ({
       maxScale,
     };
   }, [
-    expPeriodFilter,
-    liveMonthReport,
-    liveAllReport,
+    liveHubReport,
     filteredExpenses,
+    hubFromDate,
+    hubToDate,
     appState.employees,
     appState.hrEntries,
     appState.taxPercent,
@@ -455,6 +434,39 @@ export const AdminConsole: React.FC<Props> = ({
         setReportData(refreshed);
       }
       showAlert(t.added, t.expAddedMsg, 'success');
+      return true;
+    } catch (err) {
+      showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateExpense = async (
+    expenseId: string,
+    payload: {
+      category: string;
+      amount: number;
+      expenseDate: string;
+      note: string;
+    }
+  ): Promise<boolean> => {
+    setBusy(true);
+    try {
+      const next = await api.updateExpense(expenseId, {
+        category: payload.category.trim(),
+        amount: Math.round(Number(payload.amount || 0)),
+        expenseDate: payload.expenseDate || todayIso(),
+        note: payload.note.trim(),
+      });
+      SoundFX.playOperation();
+      onStateUpdated(next);
+      if (activeReportModal && repFrom && repTo) {
+        const refreshed = await api.getCheckoutReportByRoom(repFrom, repTo);
+        setReportData(refreshed);
+      }
+      showAlert(t.updated, t.expEditedMsg, 'success');
       return true;
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -723,8 +735,8 @@ export const AdminConsole: React.FC<Props> = ({
     try {
       const res = await api.getCheckoutReportByRoom(f, to);
       setReportData(res);
-      if (f === firstDayOfMonthIso() && to === todayIso()) {
-        setLiveMonthReport(res);
+      if (f === hubFromDate && to === hubToDate) {
+        setLiveHubReport(res);
       }
     } catch (err) {
       showAlert(t.error, err instanceof Error ? trError(err.message) : t.errGenericOp, 'error');
@@ -1390,29 +1402,29 @@ export const AdminConsole: React.FC<Props> = ({
             </h5>
           </div>
 
-          <div className="inline-flex rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-0.5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setExpPeriodFilter('month')}
-              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                expPeriodFilter === 'month'
-                  ? 'btn-grad-primary text-white shadow-xs'
-                  : 'text-[var(--theme-text-muted)]'
-              }`}
-            >
-              {t.expPeriodThisMonth}
-            </button>
-            <button
-              type="button"
-              onClick={() => setExpPeriodFilter('all')}
-              className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                expPeriodFilter === 'all'
-                  ? 'btn-grad-primary text-white shadow-xs'
-                  : 'text-[var(--theme-text-muted)]'
-              }`}
-            >
-              {t.expPeriodAll}
-            </button>
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="block text-[10px] font-bold text-[var(--theme-text-muted)] mb-0.5">
+                {t.rmFromDateLabel}
+              </label>
+              <input
+                type="date"
+                value={hubFromDate}
+                onChange={(e) => setHubFromDate(e.target.value)}
+                className="hotel-input px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-[var(--theme-text-muted)] mb-0.5">
+                {t.rmToDateLabel}
+              </label>
+              <input
+                type="date"
+                value={hubToDate}
+                onChange={(e) => setHubToDate(e.target.value)}
+                className="hotel-input px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
           </div>
         </div>
 
@@ -2455,9 +2467,11 @@ export const AdminConsole: React.FC<Props> = ({
         open={showExpensesModal}
         brand={brand}
         expenses={appState.expenses || []}
+        expenseCategories={appState.expenseCategories || []}
         busy={busy}
         onClose={() => setShowExpensesModal(false)}
         onAddExpense={handleAddExpense}
+        onUpdateExpense={handleUpdateExpense}
         onDeleteExpense={handleDeleteExpense}
         onPrint={onPrint}
         showAlert={showAlert}
@@ -2573,7 +2587,7 @@ export const AdminConsole: React.FC<Props> = ({
                   </div>
                 ) : (
                   <div className="text-xs font-extrabold text-[var(--theme-text-muted)]">
-                    {t.acctSmartAnalysisTitle}
+                    {t.chartNetProfitBridgeTitle}
                   </div>
                 )}
 
@@ -2662,12 +2676,6 @@ export const AdminConsole: React.FC<Props> = ({
                               from: repFrom,
                               to: repTo,
                             }),
-                            summaryBoxes: reportData.paymentSummary
-                              ? PAYMENT_KEYS.map((k) => ({
-                                  label: docI18n.trPayment(k),
-                                  value: `${(reportData.paymentSummary?.[k] || 0).toLocaleString()} ${docI18n.t.currencyIqd}`,
-                                }))
-                              : undefined,
                             headers: [
                               docI18n.t.adminColRoomShort,
                               docI18n.t.adminColOccShort,
@@ -2867,24 +2875,6 @@ export const AdminConsole: React.FC<Props> = ({
                               from: repFrom,
                               to: repTo,
                             }),
-                            summaryBoxes: [
-                              {
-                                label: docI18n.t.acctGrossRevenue,
-                                value: `${grossRev.toLocaleString()} ${docI18n.t.currencyIqd}`,
-                              },
-                              {
-                                label: docI18n.t.acctTotalDeductions,
-                                value: `${totDed.toLocaleString()} ${docI18n.t.currencyIqd}`,
-                              },
-                              {
-                                label: docI18n.tf('acctTaxDeducted', { rate: tPct }),
-                                value: `${tAmt.toLocaleString()} ${docI18n.t.currencyIqd}`,
-                              },
-                              {
-                                label: docI18n.t.acctFinalNetProfit,
-                                value: `${netP.toLocaleString()} ${docI18n.t.currencyIqd}`,
-                              },
-                            ],
                             headers: [
                               docI18n.t.acctIncomeStatementTitle,
                               docI18n.t.printColAmount,
@@ -2945,24 +2935,6 @@ export const AdminConsole: React.FC<Props> = ({
                 </div>
               ) : activeReportModal === 'revenues' && revSubTab === 'revenue' ? (
                 <>
-                  {reportData.paymentSummary && (
-                    <div className="p-2.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs">
-                      {PAYMENT_KEYS.map((k) => (
-                        <div
-                          key={k}
-                          className="p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--theme-border-soft)]"
-                        >
-                          <div className="font-bold text-[var(--theme-text-muted)]">
-                            {trPayment(k)}
-                          </div>
-                          <div className="font-extrabold tabular-nums mt-0.5 text-sm">
-                            {(reportData.paymentSummary?.[k] || 0).toLocaleString()}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
                   {reportData.activeAdvanceTotal !== undefined &&
                     reportData.activeAdvanceTotal > 0 && (
                       <div className="p-3 rounded-xl border border-sky-400/50 bg-sky-50 dark:bg-sky-950/30 text-xs font-bold text-sky-800 dark:text-sky-200 tabular-nums">
@@ -2972,33 +2944,30 @@ export const AdminConsole: React.FC<Props> = ({
                       </div>
                     )}
 
-                  {/* Vector Charts: Payment Method Mix + Top Rooms Revenue */}
+                  {/* Vertical Column Charts: Payment Methods & Room Revenues */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <DonutBreakdownChart
+                    <VerticalColumnChart
                       title={t.chartPaymentMixTitle}
                       currencySuffix={t.currencyIqd}
-                      centerLabel={t.printGrandTotalLabel}
-                      centerValue={reportData.grandTotalAmount.toLocaleString()}
                       emptyLabel={t.expNoExpenses}
-                      slices={PAYMENT_KEYS.map((k, idx) => ({
+                      items={PAYMENT_KEYS.map((k, idx) => ({
                         label: trPayment(k),
                         value: Number(reportData.paymentSummary?.[k] || 0),
                         color: CHART_PALETTE[idx % CHART_PALETTE.length],
                       }))}
                     />
-                    <ComparisonBarChart
+                    <VerticalColumnChart
                       title={t.chartRevenueByRoomTitle}
                       currencySuffix={t.currencyIqd}
-                      primaryLegend={t.adminColCollected}
                       emptyLabel={t.expNoExpenses}
                       items={reportData.rooms
                         .filter((r) => r.totalAmount > 0)
                         .sort((a, b) => b.totalAmount - a.totalAmount)
                         .slice(0, 8)
-                        .map((r) => ({
+                        .map((r, idx) => ({
                           label: `${t.publicRoomUnit} ${r.room} (${r.count})`,
                           value: Number(r.totalAmount || 0),
-                          color: '#10b981',
+                          color: CHART_PALETTE[idx % CHART_PALETTE.length],
                         }))}
                     />
                   </div>
@@ -3069,8 +3038,8 @@ export const AdminConsole: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  {/* Employee Earnings Performance Chart */}
-                  <ComparisonBarChart
+                  {/* Employee Earnings Performance Vertical Column Chart */}
+                  <VerticalColumnChart
                     title={t.chartEmpPerformanceTitle}
                     currencySuffix={t.currencyIqd}
                     primaryLegend={t.printColEmpEarned}
@@ -3208,10 +3177,6 @@ export const AdminConsole: React.FC<Props> = ({
                   const tPct = Number(reportData.taxPercent ?? appState.taxPercent ?? 0);
                   const tAmt = Number(reportData.taxAmount ?? 0);
                   const netP = Number(reportData.netProfit ?? pbt - tAmt);
-                  const netMargin = grossRev > 0 ? (netP / grossRev) * 100 : 0;
-                  const expenseRatio = grossRev > 0 ? (totExp / grossRev) * 100 : 0;
-                  const payrollRatio = grossRev > 0 ? ((totSal + totAdv) / grossRev) * 100 : 0;
-                  const topExpenseCat = reportData.expensesByCategory?.[0];
                   const statusDot =
                     netP > 0 ? 'bg-emerald-500' : netP === 0 ? 'bg-amber-500' : 'bg-rose-500';
                   const statusText =
@@ -3233,16 +3198,8 @@ export const AdminConsole: React.FC<Props> = ({
                       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
                         <div className="flex items-center gap-2.5">
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusDot}`} />
-                          <div>
-                            <div className={`text-sm font-extrabold ${statusColor}`}>
-                              {statusText}
-                            </div>
-                            <div className="text-[11px] font-semibold text-[var(--theme-text-muted)]">
-                              {t.acctSmartAnalysisTitle} · {t.acctNetMargin}:{' '}
-                              <span className="tabular-nums font-bold">
-                                {netMargin.toFixed(1)}%
-                              </span>
-                            </div>
+                          <div className={`text-sm font-extrabold ${statusColor}`}>
+                            {statusText}
                           </div>
                         </div>
 
@@ -3273,205 +3230,79 @@ export const AdminConsole: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      {/* Executive 4 KPI Strip */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
-                        <div className="p-3.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                          <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                            {t.acctGrossRevenue}
-                          </div>
-                          <div className="text-lg font-extrabold text-[var(--theme-accent-primary)] tabular-nums mt-1">
-                            {grossRev.toLocaleString()} {t.currencyIqd}
-                          </div>
-                        </div>
-                        <div className="p-3.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                          <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                            {t.acctTotalDeductions}
-                          </div>
-                          <div className="text-lg font-extrabold text-rose-600 dark:text-rose-400 tabular-nums mt-1">
-                            {totDed.toLocaleString()} {t.currencyIqd}
-                          </div>
-                        </div>
-                        <div className="p-3.5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)]">
-                          <div className="text-xs font-bold text-[var(--theme-text-muted)]">
-                            {tf('acctTaxDeducted', { rate: tPct })}
-                          </div>
-                          <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums mt-1">
-                            {tAmt.toLocaleString()} {t.currencyIqd}
-                          </div>
-                        </div>
-                        <div
-                          className={`p-3.5 rounded-xl border ${
-                            netP >= 0
-                              ? 'border-emerald-500/50 bg-emerald-50/70 dark:bg-emerald-950/30'
-                              : 'border-rose-500/50 bg-rose-50/70 dark:bg-rose-950/30'
-                          }`}
-                        >
-                          <div
-                            className={`text-xs font-bold ${
-                              netP >= 0
-                                ? 'text-emerald-700 dark:text-emerald-300'
-                                : 'text-rose-700 dark:text-rose-300'
-                            }`}
-                          >
-                            {t.acctFinalNetProfit}
-                          </div>
-                          <div
-                            className={`text-lg font-extrabold tabular-nums mt-1 ${
-                              netP >= 0
-                                ? 'text-emerald-700 dark:text-emerald-300'
-                                : 'text-rose-700 dark:text-rose-300'
-                            }`}
-                          >
-                            {netP.toLocaleString()} {t.currencyIqd}
-                          </div>
-                        </div>
-                      </div>
+                      {/* Profit & Deductions Comparison Vertical Chart */}
+                      <ProfitBridgeChart
+                        title={t.chartNetProfitBridgeTitle}
+                        currencySuffix={t.currencyIqd}
+                        bars={[
+                          { label: t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
+                          { label: t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                          { label: t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                          { label: t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                          { label: tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                          { label: t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
+                        ]}
+                      />
 
-                      {/* Vector Charts: Profit Bridge + Cost Breakdown Donut */}
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <ProfitBridgeChart
-                          title={t.chartNetProfitBridgeTitle}
-                          currencySuffix={t.currencyIqd}
-                          bars={[
-                            { label: t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
-                            { label: t.acctTotalExpenses, value: totExp, color: '#e11d48' },
-                            { label: t.acctTotalSalaries, value: totSal, color: '#f97316' },
-                            { label: t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
-                            { label: tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
-                            { label: t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
-                          ]}
-                        />
-                        <DonutBreakdownChart
-                          title={t.chartCostBreakdownTitle}
-                          currencySuffix={t.currencyIqd}
-                          centerLabel={t.acctTotalDeductions}
-                          centerValue={(totDed + tAmt).toLocaleString()}
-                          emptyLabel={t.expNoExpenses}
-                          slices={[
-                            { label: t.acctTotalExpenses, value: totExp, color: '#e11d48' },
-                            { label: t.acctTotalSalaries, value: totSal, color: '#f97316' },
-                            { label: t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
-                            { label: tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
-                          ]}
-                        />
-                      </div>
-
-                      {/* Income Statement Waterfall + Smart Indicators */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                        <div className="lg:col-span-7 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
-                          <div className="px-4 py-2.5 bg-[#0f172a] text-white text-xs font-extrabold">
-                            {t.acctIncomeStatementTitle}
-                          </div>
-                          <table className="w-full text-xs sm:text-sm">
-                            <tbody className="divide-y divide-[var(--theme-border-soft)]">
-                              <tr>
-                                <td className="py-2.5 px-4 font-bold">{t.acctGrossRevenue}</td>
-                                <td className="py-2.5 px-4 text-end font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                                  + {grossRev.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
-                                  {t.acctTotalExpenses}
-                                </td>
-                                <td className="py-2.5 px-4 text-end font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-                                  - {totExp.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
-                                  {t.acctTotalSalaries} ({(appState.employees || []).length})
-                                </td>
-                                <td className="py-2.5 px-4 text-end font-bold text-orange-600 dark:text-orange-400 tabular-nums">
-                                  - {totSal.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
-                                  {t.acctTotalAdvances}
-                                </td>
-                                <td className="py-2.5 px-4 text-end font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                                  - {totAdv.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr className="bg-[var(--theme-surface-light)] font-extrabold">
-                                <td className="py-2.5 px-4">{t.acctProfitBeforeTax}</td>
-                                <td className="py-2.5 px-4 text-end tabular-nums">
-                                  {pbt.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr>
-                                <td className="py-2.5 px-4 font-semibold text-amber-700 dark:text-amber-300">
-                                  {tf('acctTaxDeducted', { rate: tPct })}
-                                </td>
-                                <td className="py-2.5 px-4 text-end font-bold text-amber-700 dark:text-amber-300 tabular-nums">
-                                  - {tAmt.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                              <tr className="bg-[#0f172a] text-white font-extrabold text-sm">
-                                <td className="py-3 px-4">{t.acctFinalNetProfit}</td>
-                                <td className="py-3 px-4 text-end tabular-nums">
-                                  {netP.toLocaleString()} {t.currencyIqd}
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
+                      {/* Income Statement Table */}
+                      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--app-surface)]">
+                        <div className="px-4 py-2.5 bg-[#0f172a] text-white text-xs font-extrabold">
+                          {t.acctIncomeStatementTitle}
                         </div>
-
-                        {/* Smart Accounting Ratios */}
-                        <div className="lg:col-span-5 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] p-4 space-y-3.5">
-                          <h6 className="font-extrabold text-xs text-[var(--theme-text-main)] mb-0">
-                            {t.acctSmartAnalysisTitle}
-                          </h6>
-
-                          <div className="divide-y divide-[var(--theme-border-soft)] text-xs">
-                            <div className="flex justify-between py-2">
-                              <span className="font-semibold text-[var(--theme-text-muted)]">
-                                {t.acctNetMargin}
-                              </span>
-                              <span className="font-extrabold tabular-nums">
-                                {netMargin.toFixed(1)}%
-                              </span>
-                            </div>
-                            <div className="flex justify-between py-2">
-                              <span className="font-semibold text-[var(--theme-text-muted)]">
-                                {t.acctExpenseRatio}
-                              </span>
-                              <span className="font-extrabold tabular-nums">
-                                {expenseRatio.toFixed(1)}%
-                              </span>
-                            </div>
-                            <div className="flex justify-between py-2">
-                              <span className="font-semibold text-[var(--theme-text-muted)]">
-                                {t.acctPayrollRatio}
-                              </span>
-                              <span className="font-extrabold tabular-nums">
-                                {payrollRatio.toFixed(1)}%
-                              </span>
-                            </div>
-                            <div className="flex justify-between py-2">
-                              <span className="font-semibold text-[var(--theme-text-muted)]">
-                                {t.acctTopExpenseCat}
-                              </span>
-                              <span className="font-extrabold tabular-nums">
-                                {topExpenseCat
-                                  ? `${topExpenseCat.category} (${topExpenseCat.totalAmount.toLocaleString()} ${t.currencyIqd})`
-                                  : '—'}
-                              </span>
-                            </div>
-                            {Number(reportData.activeAdvanceTotal || 0) > 0 && (
-                              <div className="flex justify-between py-2">
-                                <span className="font-semibold text-[var(--theme-text-muted)]">
-                                  {t.acctAdvanceNote}
-                                </span>
-                                <span className="font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
-                                  {Number(reportData.activeAdvanceTotal || 0).toLocaleString()}{' '}
-                                  {t.currencyIqd}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
+                        <table className="w-full text-xs sm:text-sm">
+                          <tbody className="divide-y divide-[var(--theme-border-soft)]">
+                            <tr>
+                              <td className="py-2.5 px-4 font-bold">{t.acctGrossRevenue}</td>
+                              <td className="py-2.5 px-4 text-end font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                + {grossRev.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
+                                {t.acctTotalExpenses}
+                              </td>
+                              <td className="py-2.5 px-4 text-end font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                                - {totExp.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
+                                {t.acctTotalSalaries} ({(appState.employees || []).length})
+                              </td>
+                              <td className="py-2.5 px-4 text-end font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                                - {totSal.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="py-2.5 px-4 text-[var(--theme-text-muted)] font-semibold">
+                                {t.acctTotalAdvances}
+                              </td>
+                              <td className="py-2.5 px-4 text-end font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                                - {totAdv.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr className="bg-[var(--theme-surface-light)] font-extrabold">
+                              <td className="py-2.5 px-4">{t.acctProfitBeforeTax}</td>
+                              <td className="py-2.5 px-4 text-end tabular-nums">
+                                {pbt.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="py-2.5 px-4 font-semibold text-amber-700 dark:text-amber-300">
+                                {tf('acctTaxDeducted', { rate: tPct })}
+                              </td>
+                              <td className="py-2.5 px-4 text-end font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                                - {tAmt.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                            <tr className="bg-[#0f172a] text-white font-extrabold text-sm">
+                              <td className="py-3 px-4">{t.acctFinalNetProfit}</td>
+                              <td className="py-3 px-4 text-end tabular-nums">
+                                {netP.toLocaleString()} {t.currencyIqd}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   );
@@ -3494,50 +3325,31 @@ export const AdminConsole: React.FC<Props> = ({
               compact
               logoOnly
             />
-            {reportData.paymentSummary && (
-              <div className="grid grid-cols-6 gap-2 text-center text-[11px]">
-                {PAYMENT_KEYS.map((k) => (
-                  <div
-                    key={k}
-                    className="border border-slate-300 rounded-lg p-1.5 bg-slate-50"
-                  >
-                    <div className="font-bold text-slate-600">{docI18n.trPayment(k)}</div>
-                    <div className="font-extrabold tabular-nums">
-                      {(reportData.paymentSummary?.[k] || 0).toLocaleString()}{' '}
-                      {docI18n.t.currencyIqd}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
             <div className="grid grid-cols-2 gap-3">
-              <DonutBreakdownChart
+              <VerticalColumnChart
                 printMode
                 title={docI18n.t.chartPaymentMixTitle}
                 currencySuffix={docI18n.t.currencyIqd}
-                centerLabel={docI18n.t.printGrandTotalLabel}
-                centerValue={reportData.grandTotalAmount.toLocaleString()}
                 emptyLabel={docI18n.t.expNoExpenses}
-                slices={PAYMENT_KEYS.map((k, idx) => ({
+                items={PAYMENT_KEYS.map((k, idx) => ({
                   label: docI18n.trPayment(k),
                   value: Number(reportData.paymentSummary?.[k] || 0),
                   color: CHART_PALETTE[idx % CHART_PALETTE.length],
                 }))}
               />
-              <ComparisonBarChart
+              <VerticalColumnChart
                 printMode
                 title={docI18n.t.chartRevenueByRoomTitle}
                 currencySuffix={docI18n.t.currencyIqd}
-                primaryLegend={docI18n.t.adminColCollected}
                 emptyLabel={docI18n.t.expNoExpenses}
                 items={reportData.rooms
                   .filter((r) => r.totalAmount > 0)
                   .sort((a, b) => b.totalAmount - a.totalAmount)
                   .slice(0, 6)
-                  .map((r) => ({
-                    label: `${docI18n.t.publicRoomUnit} ${r.room} (${r.count})`,
+                  .map((r, idx) => ({
+                    label: `${docI18n.t.publicRoomUnit} ${r.room}`,
                     value: Number(r.totalAmount || 0),
-                    color: '#10b981',
+                    color: CHART_PALETTE[idx % CHART_PALETTE.length],
                   }))}
               />
             </div>
@@ -3611,7 +3423,7 @@ export const AdminConsole: React.FC<Props> = ({
                 </div>
               </div>
             </div>
-            <ComparisonBarChart
+            <VerticalColumnChart
               printMode
               title={docI18n.t.chartEmpPerformanceTitle}
               currencySuffix={docI18n.t.currencyIqd}
@@ -3619,7 +3431,7 @@ export const AdminConsole: React.FC<Props> = ({
               secondaryLegend={docI18n.trPayment('نقدي')}
               emptyLabel={docI18n.t.adminNoEmpProfits}
               items={(reportData.employees || []).map((emp) => ({
-                label: `${emp.name} (${emp.count})`,
+                label: emp.name,
                 value: Number(emp.totalAmount || 0),
                 color: '#2563eb',
                 secondaryValue: Number(emp.byPayment?.['نقدي'] || 0),
@@ -3742,63 +3554,19 @@ export const AdminConsole: React.FC<Props> = ({
               const netP = Number(reportData.netProfit ?? pbt - tAmt);
               return (
                 <>
-                  <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                    <div className="border border-slate-300 rounded-lg p-2 bg-slate-50">
-                      <div className="font-bold text-slate-600">{docI18n.t.acctGrossRevenue}</div>
-                      <div className="font-extrabold tabular-nums mt-0.5">
-                        {grossRev.toLocaleString()} {docI18n.t.currencyIqd}
-                      </div>
-                    </div>
-                    <div className="border border-rose-300 rounded-lg p-2 bg-rose-50 text-rose-900">
-                      <div className="font-bold">{docI18n.t.acctTotalDeductions}</div>
-                      <div className="font-extrabold tabular-nums mt-0.5">
-                        {totDed.toLocaleString()} {docI18n.t.currencyIqd}
-                      </div>
-                    </div>
-                    <div className="border border-amber-400 rounded-lg p-2 bg-amber-50 text-amber-900">
-                      <div className="font-bold">
-                        {docI18n.tf('acctTaxDeducted', { rate: tPct })}
-                      </div>
-                      <div className="font-extrabold tabular-nums mt-0.5">
-                        {tAmt.toLocaleString()} {docI18n.t.currencyIqd}
-                      </div>
-                    </div>
-                    <div className="border border-emerald-600 rounded-lg p-2 bg-emerald-50 text-emerald-900">
-                      <div className="font-bold">{docI18n.t.acctFinalNetProfit}</div>
-                      <div className="font-extrabold tabular-nums mt-0.5">
-                        {netP.toLocaleString()} {docI18n.t.currencyIqd}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <ProfitBridgeChart
-                      printMode
-                      title={docI18n.t.chartNetProfitBridgeTitle}
-                      currencySuffix={docI18n.t.currencyIqd}
-                      bars={[
-                        { label: docI18n.t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
-                        { label: docI18n.t.acctTotalExpenses, value: totExp, color: '#e11d48' },
-                        { label: docI18n.t.acctTotalSalaries, value: totSal, color: '#f97316' },
-                        { label: docI18n.t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
-                        { label: docI18n.tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
-                        { label: docI18n.t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
-                      ]}
-                    />
-                    <DonutBreakdownChart
-                      printMode
-                      title={docI18n.t.chartCostBreakdownTitle}
-                      currencySuffix={docI18n.t.currencyIqd}
-                      centerLabel={docI18n.t.acctTotalDeductions}
-                      centerValue={(totDed + tAmt).toLocaleString()}
-                      emptyLabel={docI18n.t.expNoExpenses}
-                      slices={[
-                        { label: docI18n.t.acctTotalExpenses, value: totExp, color: '#e11d48' },
-                        { label: docI18n.t.acctTotalSalaries, value: totSal, color: '#f97316' },
-                        { label: docI18n.t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
-                        { label: docI18n.tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
-                      ]}
-                    />
-                  </div>
+                  <ProfitBridgeChart
+                    printMode
+                    title={docI18n.t.chartNetProfitBridgeTitle}
+                    currencySuffix={docI18n.t.currencyIqd}
+                    bars={[
+                      { label: docI18n.t.acctGrossRevenue, value: grossRev, color: '#2563eb' },
+                      { label: docI18n.t.acctTotalExpenses, value: totExp, color: '#e11d48' },
+                      { label: docI18n.t.acctTotalSalaries, value: totSal, color: '#f97316' },
+                      { label: docI18n.t.acctTotalAdvances, value: totAdv, color: '#f59e0b' },
+                      { label: docI18n.tf('acctTaxDeducted', { rate: tPct }), value: tAmt, color: '#64748b' },
+                      { label: docI18n.t.acctFinalNetProfit, value: netP, color: netP >= 0 ? '#10b981' : '#e11d48' },
+                    ]}
+                  />
                   <table className="w-full border-collapse text-xs">
                     <tbody>
                       <tr className="bg-slate-50">

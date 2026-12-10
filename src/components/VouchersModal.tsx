@@ -327,6 +327,9 @@ export const VouchersModal: React.FC<VouchersModalProps> = ({
             }}
             className="p-4 rounded-xl border border-[var(--theme-border-soft)] bg-[var(--theme-surface-light)] space-y-3"
           >
+            <h6 className="text-xs sm:text-sm font-extrabold text-[var(--theme-accent-primary)] border-b border-[var(--theme-border-soft)] pb-2 mb-0">
+              {t.vchIssueSectionTitle}
+            </h6>
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
               <div className="sm:col-span-3">
                 <label className="block text-[11px] font-bold text-[var(--theme-text-muted)] mb-1">

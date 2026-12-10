@@ -2090,6 +2090,51 @@ export const firestoreApi = {
     return buildFullAppState(sess);
   },
 
+  async updateExpense(
+    expenseIdRaw: string,
+    payload: {
+      category: string;
+      amount: number | string;
+      expenseDate?: string;
+      note?: string;
+    }
+  ): Promise<AppStateResponse> {
+    const sess = requireAdminSession();
+    const hotelId = sess.hotelId;
+    const expenseId = String(expenseIdRaw || '').trim();
+    if (!isValidTenantId(expenseId)) throw new Error('معرّف المصروف غير صالح.');
+    const category = cleanText(payload.category, 100);
+    if (!category) throw new Error('أدخل فئة المصروف.');
+    const amount = Math.round(cleanNum(payload.amount));
+    if (amount <= 0 || amount > 1000000000) {
+      throw new Error('أدخل مبلغ مصروف صحيح أكبر من صفر.');
+    }
+    const expenseDate = cleanDate(payload.expenseDate) || getIsoDateDaysFromNow(0);
+    const note = cleanText(payload.note, 400);
+
+    const pub = await readHotelPublicDoc(hotelId);
+    if (!pub) throw new Error('إعدادات الفندق غير موجودة.');
+    const nextCategories = mergeExpenseCategories(pub.expenseCategories, [category]);
+    const path = `hotels/${hotelId}/expenses/${expenseId}`;
+    try {
+      const batch = writeBatch(db);
+      batch.update(hotelSubDocRef(hotelId, 'expenses', expenseId), {
+        category,
+        amount,
+        expenseDate,
+        note,
+      });
+      batch.update(hotelPublicRef(hotelId), {
+        expenseCategories: nextCategories,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+    return buildFullAppState(sess);
+  },
+
   async deleteExpense(expenseIdRaw: string): Promise<AppStateResponse> {
     const sess = requireAdminSession();
     const hotelId = sess.hotelId;

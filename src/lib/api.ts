@@ -54,6 +54,7 @@ export const api = {
   updateEmployeeSalary: firestoreApi.updateEmployeeSalary,
   deleteEmployee: firestoreApi.deleteEmployee,
   addExpense: firestoreApi.addExpense,
+  updateExpense: firestoreApi.updateExpense,
   deleteExpense: firestoreApi.deleteExpense,
   addDailyExpense: firestoreApi.addDailyExpense,
   addVoucher: firestoreApi.addVoucher,

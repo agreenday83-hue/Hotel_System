@@ -710,7 +710,15 @@ service cloud.firestore {
           incoming().id == expenseId &&
           incoming().ownerUid == get(hotelRootPath(hotelId)).data.ownerUid &&
           incoming().createdAt == request.time;
-        allow update: if false;
+        allow update: if isValidId(hotelId) && isValidId(expenseId) &&
+          isHotelOwner(hotelId) &&
+          isValidExpense(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          (!('recordedBy' in existing()) || ('recordedBy' in incoming() && incoming().recordedBy == existing().recordedBy)) &&
+          (!('voucherId' in existing()) || ('voucherId' in incoming() && incoming().voucherId == existing().voucherId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'expenseDate', 'note']);
         allow delete: if isValidId(hotelId) && isValidId(expenseId) && isHotelOwner(hotelId);
       }
 
